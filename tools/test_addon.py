@@ -66,6 +66,7 @@ function newEnv(db)
   env.TakeTaxiNode = function(slot)
     for _, h in ipairs(S.hooks.TakeTaxiNode or {}) do h(slot) end
   end
+  env.TaxiRequestEarlyLanding = function() end
   env.GetTaxiMapID = function() return 1414 end
   env.C_TaxiMap = { GetAllTaxiNodes = function()
     local l = {}
@@ -157,6 +158,12 @@ function fly(cur, dest, via, secs, stay)
   S.taxi, S.speed = true, 30
   advance(secs)
   if not stay then land() end
+end
+
+-- press the game's Request Stop button: call the global so the addon's hook fires
+function pressStop()
+  S.env.TaxiRequestEarlyLanding()
+  for _, h in ipairs(S.hooks.TaxiRequestEarlyLanding or {}) do h() end
 end
 
 function slash(msg) S.env.SlashCmdList["FLIGHTRECORDER"](msg) end
@@ -558,6 +565,96 @@ def q_phantom_recording_silent():
     G.advance(15)
     check(len(db.flights) == 0, f"phantom was saved: {keys(db)}")
     check(len(G.S.log) == 1, "discard should print nothing more")
+
+
+# ---- Request Stop (1.1.2) ----
+
+@test
+def r_stop_requested_saved_canceled():
+    """(r) Request Stop mid-flight: saved as canceled/partial, no stopRequested left, chat says so"""
+    db = G.boot()
+    G.fly(1, 2, None, 20, True)
+    G.pressStop()
+    G.advance(5)
+    G.land()
+    check(len(db.flights) == 1, f"got {keys(db)}")
+    f = db.flights[1]
+    check(f.note == "canceled" and f.complete is False, f"got {keys(db)}")
+    check(f.stopRequested is None, "stopRequested left on the saved flight")
+    check(G.logHas("saved A -> B") and G.logHas("(stopped early, partial)"), "chat line missing text")
+
+
+@test
+def s_route_flown_again_after_stop():
+    """(s) after a canceled flight the same route is recorded again; the complete copy replaces it"""
+    db = G.boot()
+    G.fly(1, 2, None, 20, True)
+    G.pressStop()
+    G.land()
+    check(keys(db) == ["10>20:P:canceled"], f"got {keys(db)}")
+    G.clearLog()
+    G.fly(1, 2, None, SECS)
+    check(G.logHas("recording A -> B"), "repeat was skipped after a canceled flight")
+    check(keys(db) == ["10>20:C:landed"], f"got {keys(db)}")
+    check(G.logHas("replaced an older copy"), "message missing")
+
+
+@test
+def t_stop_then_reload_then_resume():
+    """(t) Request Stop, /reload mid-flight, resume, land: saved as canceled"""
+    db = G.boot()
+    G.fly(1, 2, None, 20, True)
+    G.pressStop()
+    G.fire("PLAYER_LOGOUT")
+    check(len(db.flights) == 1 and db.flights[1].note == "logout", f"got {keys(db)}")
+    G.advance(3)
+    db = G.boot(db)
+    G.fire("PLAYER_ENTERING_WORLD")
+    G.advance(1)
+    check(len(db.flights) == 0, "logout entry should be taken back while resuming")
+    G.advance(10)
+    G.land()
+    check(keys(db) == ["10>20:P:canceled"], f"got {keys(db)}")
+    check(db.flights[1].stopRequested is None, "stopRequested left on the saved flight")
+
+
+@test
+def u_stop_while_not_recording():
+    """(u) Request Stop with nothing recording: no error, nothing saved, next flight is landed"""
+    db = G.boot()
+    G.fly(1, 2, None, SECS)
+    G.fly(1, 2, None, 10, True)  # skipped repeat, not recording
+    G.clearLog()
+    G.pressStop()
+    G.land()
+    check(len(db.flights) == 1 and G.logText() == "", f"got {keys(db)} / {G.logText()}")
+    G.pressStop()  # on the ground
+    G.fly(2, 1, None, SECS)
+    check(keys(db) == ["10>20:C:landed", "20>10:C:landed"], f"got {keys(db)}")
+
+
+@test
+def v_stopped_early_fix_on_load():
+    """(v) load marks only the two known stopped-early flights as canceled; idempotent"""
+    def pre():
+        return preload(
+            fl(None, None, True, 3, 1795718302, hops=[(14, 7), (7, 6), (6, 2), (2, 12)], tag="m1"),
+            fl(None, None, True, 3, 1796354038, hops=[(11, 13), (13, 17), (17, 3203)], tag="m2"),
+            fl(None, None, True, 3, 1795718302, hops=[(11, 13), (13, 17), (17, 99)], tag="wrong-key"),
+            fl(10, 20, True, 3, 1796354038, tag="same-start-other-route"),
+        )
+    db = pre()
+    def state(d):
+        return [(f.tag, f.complete, f.note) for f in flights(d)]
+    exp = [("m1", False, "canceled"), ("m2", False, "canceled"),
+           ("wrong-key", True, None), ("same-start-other-route", True, None)]
+    check(state(db) == exp, f"got {state(db)}")
+    check(G.logText() == "", "fix should be silent")
+    db = G.boot(db)
+    check(state(db) == exp, f"second load changed things: {state(db)}")
+    # a different started time with the matching key is not touched (alone, so pruning does not apply)
+    db = preload(fl(None, None, True, 3, 1795718303, hops=[(14, 7), (7, 6), (6, 2), (2, 12)], tag="wrong-start"))
+    check(state(db) == [("wrong-start", True, None)], f"got {state(db)}")
 
 
 print()

@@ -44,7 +44,7 @@ Each flight has these fields:
 - `duration`: seconds
 - `distance`: world yards, 2D
 - `complete`: bool
-- `note`: `landed`, `resumed`, `joined mid-flight`, `logout` or `timeout`
+- `note`: `landed`, `resumed`, `joined mid-flight`, `logout`, `timeout` or `canceled`
 - `savedAt`: only on `logout` entries
 - `zones`: `{ {t, uiMapID, zoneName}, ... }`
 - `points`: `{ {t, y, x, cx, cy}, ... }`
@@ -74,6 +74,7 @@ Each flight has these fields:
   - **Reload during a skipped flight:** it persists `db.skipping = { savedAt }`, so `onEnteringWorld` doesn't start a "joined mid-flight" recording of it.
   - **On load:** `pruneRepeats()` runs in `ADDON_LOADED` and applies the same keep-best rule to the whole list (survivors keep their order, nil keys are untouched), so repeats saved before 1.1.0 disappear. It never touches a resumable `logout` entry (saved at most 120 s ago), which must stay last for the resume path.
 - **Chat (1.1.1).** The user asked for chat output only for new flights: "recording X -> Y" at takeoff (not on a resume) and "saved ..." at landing. Skipped repeats, discarded phantom recordings, resumes and the load-time cleanup are silent. Slash-command replies (`say_always`) are unaffected.
+- **Request Stop (1.1.2).** `hooksecurefunc("TaxiRequestEarlyLanding")` sets `flight.stopRequested` on the recorded flight; the taxi then lands at the next stop and the flight is partial. `landNote()` returns `canceled, false` for it, so the repeat-skip doesn't block the full route later, and `finish()` clears the flag and adds " (stopped early, partial)" to the saved line. The flag is on the flight, not on `rec`, so it survives a /reload and resume. `STOPPED_EARLY` (started time -> route key) plus `fixStoppedEarly()` run once per load before `pruneRepeats()` and mark the two flights saved as complete before 1.1.2 as `canceled`; silent and idempotent.
 - **Slash commands:** `/frec` and `/flightrec`, with `status`, `list [n]`, `delete <i>`, `clear confirm`, `on`/`off`, `quiet`, `repeats`, `interval <s>`.
 - **First real test, 2026-11-24:** a Horde character, Ratchet → Crossroads → Freewind Post, 4:13, 7,616 yd, 505 points, no gap over 0.6 s, correct hops and zones.
 

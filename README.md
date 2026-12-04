@@ -3,6 +3,7 @@
 Records the exact path of every flight path (taxi) you take as a list of position samples. The addon itself has no window; the routes are drawn by the flight map page in `map/` (see **Flight map** below).
 Recordings that never reach taxi speed within 10 s are discarded (not saved).
 Routes you already have are skipped: a taxi route always follows the same path, so a repeat of a saved, complete route (same flight masters, same direction) is not recorded again. Use `/frec repeats` to turn this off. On load the addon also removes repeat flights already saved, keeping the best copy of each route.
+A flight cut short with Request Stop is saved as partial (`canceled`), so the full route is still recorded next time.
 
 **Install note:** a new addon needs a full game restart (not /reload) the first time.
 
@@ -28,7 +29,7 @@ Each flight:
 - `hops` - multi-stop routes only: list of `{fromName, toName, fromNode, toNode}`
 - `taxiMap` - taxi map ID; `continent` - continent uiMapID
 - `started` - `time()` at takeoff; `duration` - seconds; `distance` - world yards (2D, integer)
-- `complete` - true if the landing was seen; `note` - `landed`, `resumed`, `joined mid-flight`, `logout` or `timeout`; `savedAt` - only on `logout` entries
+- `complete` - true if the landing was seen; `note` - `landed`, `resumed`, `joined mid-flight`, `logout`, `timeout` or `canceled`; `savedAt` - only on `logout` entries
 - `zones` - `{ {t, uiMapID, zoneName}, ... }`, added when the best map changes
 - `points` - `{ {t, y, x, cx, cy}, ... }`
   - `t` - seconds since takeoff (1 decimal)

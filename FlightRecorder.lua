@@ -134,6 +134,19 @@ local function pruneRepeats()
   return removed
 end
 
+-- 1.1.2: flights cut short with Request Stop before 1.1.2 were saved as complete; key = started, value = route key
+local STOPPED_EARLY = { [1795718302] = "14>7>6>2>12", [1796354038] = "11>13>17>3203" }
+
+local function fixStoppedEarly()
+  for _, f in ipairs(db.flights) do
+    local want = STOPPED_EARLY[f.started]
+    if f.complete == true and want ~= nil and want == routeKey(f) then
+      f.complete = false
+      f.note = "canceled"
+    end
+  end
+end
+
 ---------------------------------------------------------------------------
 -- Map helpers
 ---------------------------------------------------------------------------
@@ -291,6 +304,7 @@ local function finish(note, complete)
   f.complete = complete
   f.note = note
   f.savedAt = nil
+  f.stopRequested = nil
   rec = nil
   db.flights[#db.flights + 1] = f
   local removed, survived = keepBest(f)
@@ -298,11 +312,13 @@ local function finish(note, complete)
   if removed > 0 then
     extra = survived and " (replaced an older copy)" or " (kept the better existing copy)"
   end
+  if note == "canceled" then extra = " (stopped early, partial)" .. extra end
   say(string.format("saved %s -> %s: %s, %d yd, %d points%s",
     f.from or "?", f.to or "?", mmss(f.duration), f.distance, #f.points, extra))
 end
 
 local function landNote()
+  if rec.flight.stopRequested then return "canceled", false end
   if rec.resumed then return "resumed", true end
   if rec.joined then return "joined mid-flight", false end
   return "landed", true
@@ -481,6 +497,7 @@ local handlers = {}
 handlers.ADDON_LOADED = function(name)
   if name ~= "FlightRecorder" then return end
   initDB()
+  fixStoppedEarly()
   pruneRepeats()
 end
 
@@ -517,6 +534,13 @@ if hooksecurefunc and TakeTaxiNode then
     after(0.5, tryStart)
     after(1.5, tryStart)
     after(3, tryStart)
+  end))
+end
+
+-- Request Stop lands the taxi at the next stop; the flag rides on the flight so it survives a reload
+if hooksecurefunc and TaxiRequestEarlyLanding then
+  hooksecurefunc("TaxiRequestEarlyLanding", safe(function()
+    if rec then rec.flight.stopRequested = true end
   end))
 end
 

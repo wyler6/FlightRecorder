@@ -1,3 +1,8 @@
+## 1.1.2 - 2026-12-03
+
+- A flight cut short with Request Stop is now saved as partial (`canceled`), so the full route is still recorded the next time you fly it
+- On load, two earlier flights that were cut short this way are marked partial
+
 ## 1.1.1 - 2026-11-26
 
 - Chat only shows messages for new flights: "recording" when a new flight starts and "saved" when it lands
