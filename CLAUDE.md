@@ -12,7 +12,7 @@ The repo root is the addon folder, the same pattern as the user's `E:\Projects\H
 | `README.md`, `CHANGELOG.md` | User docs; both ship with the addon |
 | `tools/deploy.ps1` | Copies the addon into the game's AddOns folder |
 | `tools/flightmap_export.py` | Reads the SavedVariables and writes `map/flights.json` + `map/flights-data.js` (stdlib only). Keys are sorted, because WoW reorders fields on every save, so data commits only show new flights |
-| `map/flight_map.html` | The route map page (works from disk and as a claude.ai Artifact) |
+| `map/flight_map.html` | The route map page (works from disk and on GitHub Pages) |
 | `map/maps/kalimdor.jpg`, `map/maps/eastern_kingdoms.jpg` | Forever continent art, 2004x1336 |
 | `map/Update Flight Map.bat` | What the user double-clicks: runs the exporter, commits and pushes only `map/flights-data.js` (the online map), then opens the local page |
 | `.pkgmeta` | Packaging config in case it is ever published to CurseForge; map/ and tools/ don't ship |
@@ -80,7 +80,7 @@ Each flight has these fields:
 
 ## The map page
 
-- **File format.** It's a single file with **no `<!doctype>`, `<html>`, `<head>` or `<body>` on purpose**. The claude.ai Artifact publisher wraps it, and browsers are fine with it locally. It starts with `<meta charset="utf-8">` (without it Chromium sometimes decodes the file:// page as Windows-1252 and "→" shows as "â†’"), then `<title>`, then `<meta name="claude:search">`, then `<meta name="viewport">`, then `<meta name="claude:viewport-fit-sides" content="cover">`, then `<style>`.
+- **File format.** It's a single file with **no `<!doctype>`, `<html>`, `<head>` or `<body>` on purpose**. It was made that way for the claude.ai Artifact publisher (no longer used), and browsers are fine with it. It starts with `<meta charset="utf-8">` (without it Chromium sometimes decodes the file:// page as Windows-1252 and "→" shows as "â†’"), then `<title>`, then `<meta name="claude:search">`, then `<meta name="viewport">`, then `<meta name="claude:viewport-fit-sides" content="cover">`, then `<style>`.
 - **Look (2026-12-13).** "Flight master's chart": dark leather/stone panels with gold trim (light theme is the same by day), a gold-framed map with a static vignette. Fonts: Marcellus (route names, headings, continent buttons), Alegreya Sans (UI text), IBM Plex Mono (numbers). No SVG/CSS filters or blend modes anywhere on the map: they jank zooming.
 - **Search.** From/To boxes above the list (`searchFrom`, `searchTo`, a datalist of place names, swap, Clear). The pure functions `normQuery`, `stopsOf`, `matchStops` and `routeMatches` sit between `==SEARCH-START==`/`==SEARCH-END==`. A query matches full stop names ("barrens" works), ignoring case and punctuation, and stops along the way count: From matches any stop but the last, To any stop but the first, and with both, From must come before To. The search filters the list, the map and the continent counts, switches continent if only the other one has matches, and fits the view to the matches on `change` (`fitRoutes(ids)`).
 - **Map clicks.** Each route has an invisible wide hit line. Hovering shows a tooltip. A press that moves under 5 px is a click: on a route it pins it, on empty map it unpins. Because the view captures the pointer, the route is read from `pointerdown`'s target, not from a `click` event.
@@ -96,7 +96,7 @@ Each flight has these fields:
 - **Zoom.** Every view change goes through `setView`. Three rules keep zoomed views sharp, all confirmed with headless screenshots:
   - **`will-change`.** `.stage` must NOT have a permanent `will-change: transform`, or Chromium stretches a low-res raster and lines and labels turn blocky. `setView` sets it during changes and clears it 150 ms after the last one.
   - **Line widths.** `vector-effect: non-scaling-stroke` doesn't undo a CSS transform on an ancestor HTML element. Route stroke widths and dashes are therefore `calc(Npx * var(--k))`, with `--k = 1/s` set on the svg.
-  - **Tiles.** `updateTiles` (debounced 120 ms) shows z=1 tiles when `s × devicePixelRatio` is over 1 and z=2 tiles when it's over 2, inside `#tiles` between the base img and the svg. Lower levels stay as a backdrop until the higher ones load, the DOM holds at most ~150 tiles, and missing tiles (e.g. the claude.ai copy) are ignored. Tiles carry a 2 px overlap gutter and are drawn at exact scale; stretching them causes seams.
+  - **Tiles.** `updateTiles` (debounced 120 ms) shows z=1 tiles when `s × devicePixelRatio` is over 1 and z=2 tiles when it's over 2, inside `#tiles` between the base img and the svg. Lower levels stay as a backdrop until the higher ones load, the DOM holds at most ~150 tiles, and missing tiles are ignored. Tiles carry a 2 px overlap gutter and are drawn at exact scale; stretching them causes seams.
   - Zoom is capped at `max(fit×4, 6)`.
 - **Map art.** Built from the OpenMap addon's Forever tiles: https://github.com/openmap-world/openmap, `OpenMap/Media/Textures/Forever/MapArt/<1414|1415>_<1..12>.tga`.
   - The tiles form a 4x3 grid of 256 px (1024x768). Crop the top-left 1002x668 (the uiMap canvas), then Lanczos 2x to 2004x1336, JPEG quality 88.
@@ -112,11 +112,8 @@ Each flight has these fields:
   - Never commit anything containing the user's Windows user folder path (it is their real name). Use `%LOCALAPPDATA%` or the `py` launcher instead.
   - Never commit character names either.
   - History was rewritten twice on 2026-11-24 to remove both, each time followed by deleting and recreating the GitHub repo, since a force-push leaves old commits reachable from the Activity page.
-- **Published claude.ai copy.** https://claude.ai/artifact/H7BwKaVhg4FupWs4hc3E34 (private).
-  - To update it, publish `map/flight_map.html` with `url` set to that link and `files` set to `flights.json` and `flights-data.js`; the maps are already uploaded.
-  - In the old session a Read permission rule blocked publishing `flights.json`. If that happens again, ask the user.
-  - The user mostly uses the **local** page, so the online copy is secondary.
-  - Artifact rules to keep:
+- **No claude.ai copy.** The user had the private claude.ai Artifact copy deleted on 2026-12-13. Don't republish the page to claude.ai; the local page and GitHub Pages are the only copies.
+  - Page rules still kept (from its Artifact days):
     - fonts only from Google Fonts
     - no other external resources
     - colors as tokens with light and dark blocks
