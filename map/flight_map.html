@@ -1,66 +1,130 @@
 <meta charset="utf-8">
 <title>Flight Routes of Azeroth</title>
+<meta name="claude:search" content="An interactive map of flight-path routes recorded in World of Warcraft, drawn over the Kalimdor and Eastern Kingdoms continent maps and colored by faction. Search routes by where they start and finish, zoom into the map art, and replay any recorded flight along its exact path.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Design plan: a flight master's route ledger. Cool-gray chrome so the parchment map art is the only warm thing on the page.
-   Fonts: IBM Plex Sans for labels, IBM Plex Mono for yards, seconds and speeds.
-   Layout: one outer wrapper; map large on the left, ledger of flights on the right; stacked under 900px. */
+/* Design plan: a flight master's chart. Dark leather and stone panels with gold trim, in the spirit of the
+   game's own UI, so the parchment map art is the hero. The light theme is the same chart by day.
+   Fonts: Marcellus (a flared serif close to the game's lettering) for route names, headings, continent
+   buttons and the replay title; Alegreya Sans for other text; IBM Plex Mono for numbers.
+   Layout: map large on the left, search and flight list on the right; stacked under 900px. */
 :root {
-  --bg: #eceff2;
-  --fg: #1a2027;
-  --muted: #56626e;
-  --rule: #c6cdd4;
-  --panel: #f9fafb;
-  --accent: #1d4f7a;
+  --bg: #ebe7df;
+  --bg-glow: #f7f3eb;
+  --panel: #f8f6f1;
+  --panel-2: #efe9dd;
+  --hover: #f3eee4;
+  --rule: #c9bfa9;
+  --rule-soft: #ddd4c3;
+  --fg: #221c15;
+  --muted: #62574a;
+  --gold: #7d5b12;
+  --gold-bright: #6a4c0b;
   --focus: #0b63c5;
-  --warn: #8a5300;
+  --trim: #b39150;
+  --frame: #b08a3e;
+  --frame-outer: rgba(70, 48, 14, 0.45);
+  --gold-fill: #e2c06c;
+  --gold-fill-hi: #f2dca2;
+  --on-gold: #221c15;
+  --btn-hi: #fdfbf6;
+  --btn-lo: #efe9dd;
+  --input-bg: #fffdf9;
+  --sheen: rgba(255, 255, 255, 0.85);
+  --warn: #9c4513;
+  --shadow: rgba(70, 48, 18, 0.30);
+  --shadow-sm: rgba(70, 48, 18, 0.16);
+  --map-bg: #d9d2bd;
+  --scrim: rgba(248, 246, 241, 0.95);
+  /* map ink: the parchment art is the same in both themes, so these don't change */
   --halo: #f4ecd3;
   --label-ink: #2b2415;
-  --map-bg: #d9d2bd;
-  --scrim: #eceff2e6;
-  --font-ui: "IBM Plex Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --trail: #f3d68b;
+  --trail-ink: #3a2708;
+  --font-ui: "Alegreya Sans", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Marcellus", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --font-num: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #14181c;
-    --fg: #e3e8ec;
-    --muted: #94a0ab;
-    --rule: #2d363e;
-    --panel: #1b2127;
-    --accent: #86b4e0;
-    --focus: #6db3ff;
-    --warn: #e2b04a;
-    --scrim: #14181ce6;
+    --bg: #16120e;
+    --bg-glow: #271e14;
+    --panel: #211b15;
+    --panel-2: #2a221a;
+    --hover: #261f18;
+    --rule: #4a3b28;
+    --rule-soft: #362b1e;
+    --fg: #efe6d2;
+    --muted: #b3a68c;
+    --gold: #d8b25a;
+    --gold-bright: #f3d68b;
+    --focus: #ffd76a;
+    --trim: #7d6330;
+    --frame: #c9a24e;
+    --frame-outer: #070504;
+    --gold-fill: #d1a94f;
+    --gold-fill-hi: #ecd08a;
+    --on-gold: #1a140d;
+    --btn-hi: #2f261c;
+    --btn-lo: #221c15;
+    --input-bg: #16120e;
+    --sheen: rgba(255, 232, 180, 0.08);
+    --warn: #ef9b6a;
+    --shadow: rgba(0, 0, 0, 0.6);
+    --shadow-sm: rgba(0, 0, 0, 0.4);
+    --map-bg: #1d1711;
+    --scrim: rgba(33, 27, 21, 0.95);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #14181c;
-  --fg: #e3e8ec;
-  --muted: #94a0ab;
-  --rule: #2d363e;
-  --panel: #1b2127;
-  --accent: #86b4e0;
-  --focus: #6db3ff;
-  --warn: #e2b04a;
-  --scrim: #14181ce6;
+  --bg: #16120e;
+  --bg-glow: #271e14;
+  --panel: #211b15;
+  --panel-2: #2a221a;
+  --hover: #261f18;
+  --rule: #4a3b28;
+  --rule-soft: #362b1e;
+  --fg: #efe6d2;
+  --muted: #b3a68c;
+  --gold: #d8b25a;
+  --gold-bright: #f3d68b;
+  --focus: #ffd76a;
+  --trim: #7d6330;
+  --frame: #c9a24e;
+  --frame-outer: #070504;
+  --gold-fill: #d1a94f;
+  --gold-fill-hi: #ecd08a;
+  --on-gold: #1a140d;
+  --btn-hi: #2f261c;
+  --btn-lo: #221c15;
+  --input-bg: #16120e;
+  --sheen: rgba(255, 232, 180, 0.08);
+  --warn: #ef9b6a;
+  --shadow: rgba(0, 0, 0, 0.6);
+  --shadow-sm: rgba(0, 0, 0, 0.4);
+  --map-bg: #1d1711;
+  --scrim: rgba(33, 27, 21, 0.95);
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background: radial-gradient(120% 60% at 50% -8%, var(--bg-glow), transparent 70%) no-repeat, var(--bg);
   color: var(--fg);
   font-family: var(--font-ui);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
+  font-variant-numeric: lining-nums;
 }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [hidden] { display: none !important; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .app {
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -68,99 +132,185 @@ button, input { font: inherit; color: inherit; }
   padding-block: 20px 32px;
   max-width: 1500px;
   margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 34px; padding-inline: 12px;
-  background: var(--panel); border: 1px solid var(--rule); border-radius: 3px;
+  min-height: 44px; min-width: 44px; padding-inline: 14px;
+  background: linear-gradient(var(--btn-hi), var(--btn-lo));
+  border: 1px solid var(--trim); border-radius: 4px;
+  box-shadow: inset 0 1px 0 var(--sheen), 0 1px 2px var(--shadow-sm);
   cursor: pointer; white-space: nowrap;
 }
-.btn:hover { border-color: var(--accent); }
-.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+.btn svg { flex: none; }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
-.mapcol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-.seg { display: inline-flex; gap: 0; }
-.seg .btn { border-radius: 0; margin-left: -1px; }
-.seg .btn:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
-.seg .btn:last-child { border-radius: 0 3px 3px 0; }
-.seg .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); position: relative; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: stretch; }
+.mapcol { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+
+/* continent switch: a gold-trimmed segmented control; the pressed one is filled gold */
+.seg { display: inline-flex; border-radius: 5px; box-shadow: 0 1px 3px var(--shadow-sm); }
+.seg .btn { border-radius: 0; margin-left: -1px; box-shadow: inset 0 1px 0 var(--sheen); font-family: var(--font-display); font-size: 16px; }
+.seg .btn:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
+.seg .btn:last-child { border-radius: 0 5px 5px 0; }
+.seg .btn[aria-pressed="true"], .chip[aria-pressed="true"] {
+  background: linear-gradient(var(--gold-fill-hi), var(--gold-fill)); border-color: var(--gold); color: var(--on-gold);
+  position: relative; z-index: 1;
+}
+.seg .btn:focus-visible { position: relative; z-index: 2; }
 .count { font-family: var(--font-num); font-size: 12px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 .zoom { display: inline-flex; gap: 6px; margin-left: auto; }
-.zoom .btn { min-width: 36px; padding-inline: 8px; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.zoom .btn { padding-inline: 10px; }
+.zoom .pm { font-size: 20px; line-height: 1; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding-inline: 9px 10px;
-  background: var(--panel); border: 1px solid var(--rule); border-radius: 15px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px 14px;
+  background: linear-gradient(var(--btn-hi), var(--btn-lo)); border: 1px solid var(--trim); border-radius: 22px;
+  box-shadow: inset 0 1px 0 var(--sheen), 0 1px 2px var(--shadow-sm); cursor: pointer;
 }
-.chip[aria-pressed="false"] { opacity: 0.55; text-decoration: line-through; }
-.sw { width: 14px; height: 4px; border-radius: 2px; flex: none; }
+.chip:hover { border-color: var(--gold); }
+.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+.chip[aria-pressed="false"] .sw { opacity: 0.45; }
+.sw { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(255, 246, 220, 0.75); }
 
+/* the map: a gold-trimmed frame with a vignette over the art */
 .view {
-  position: relative; overflow: hidden; width: 100%;
+  position: relative; overflow: hidden; width: 100%; isolation: isolate;
   aspect-ratio: 1002 / 668; max-height: 82vh;
-  background: var(--map-bg); border: 1px solid var(--rule);
+  background: var(--map-bg);
+  border: 2px solid var(--frame); border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--frame-outer), 0 16px 36px -12px var(--shadow), 0 2px 6px var(--shadow-sm);
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.view::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 4px;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(28, 16, 4, 0.30) 100%);
+  box-shadow: inset 0 0 0 1px rgba(16, 10, 3, 0.85), inset 0 0 38px rgba(16, 10, 3, 0.38);
 }
 .view.grabbing { cursor: grabbing; }
 .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .tiles { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .tiles img { position: absolute; width: auto; height: auto; max-width: none; }
 .stage > img { display: block; width: 100%; height: 100%; max-width: none; pointer-events: none; -webkit-user-drag: none; }
-.stage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.stage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .mapnote {
-  position: absolute; left: 10px; top: 10px; right: 10px; margin: 0; width: fit-content; max-width: calc(100% - 20px);
-  padding: 8px 12px; background: var(--scrim); border: 1px solid var(--rule); border-radius: 3px;
-  pointer-events: none; font-size: 14px;
+  position: absolute; z-index: 2; left: 12px; top: 12px; right: 12px; margin: 0; width: fit-content; max-width: calc(100% - 24px);
+  padding: 8px 12px; background: var(--scrim); color: var(--fg); border: 1px solid var(--trim); border-radius: 4px;
+  box-shadow: 0 4px 14px var(--shadow); pointer-events: none; font-size: 15px;
 }
 .route-halo { fill: none; stroke: var(--halo); stroke-width: calc(5.5px * var(--k, 1)); stroke-opacity: 0.7; stroke-linecap: round; stroke-linejoin: round; }
 .route-line { fill: none; stroke-width: calc(3px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
+.route-core { display: none; fill: none; stroke: #fff; stroke-opacity: 0.8; stroke-width: calc(1px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
+.route-hit { fill: none; stroke: transparent; stroke-width: calc(14px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; cursor: pointer; }
 .route.dim { opacity: 0.14; }
 .route.on .route-line { stroke-width: calc(4.5px * var(--k, 1)); }
 .route.on .route-halo { stroke-width: calc(7.5px * var(--k, 1)); stroke-opacity: 0.9; }
+.route.on .route-core { display: inline; }
 .route.on .route-line { stroke-dasharray: calc(12px * var(--k, 1)) calc(8px * var(--k, 1)); stroke-linecap: butt; animation: flow 0.9s linear infinite; }
 @keyframes flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: calc(-20px * var(--k, 1)); } }
 .mk { stroke: var(--halo); stroke-width: 1.5; }
 .mk.dim { opacity: 0.2; }
-.lbl { font-family: var(--font-ui); font-size: 12px; font-weight: 600; fill: var(--label-ink); stroke: var(--halo); stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
+.lbl { font-family: var(--font-ui); font-size: 13px; font-weight: 700; fill: var(--label-ink); stroke: var(--halo); stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
 .lbl.dim { opacity: 0.25; }
+/* replay: the flown part in bright gold over a dark casing, and the flying marker on top */
+.trail-casing { fill: none; stroke: var(--trail-ink); stroke-opacity: 0.85; stroke-width: calc(7px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
+.trail { fill: none; stroke: var(--trail); stroke-width: calc(4px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
+.flyer .glow { fill: var(--trail); }
+.flyer .fly { fill: var(--trail); stroke: var(--trail-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.rplayer.dim { opacity: 0.25; }
 
-.key { margin: 0; color: var(--muted); font-size: 13px; }
-
-.listcol { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.listcol h2 { margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--rule); max-height: 82vh; overflow-y: auto; }
-.list li { min-width: 0; border-bottom: 1px solid var(--rule); }
-.row {
-  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 10px 10px 12px; text-align: left;
-  background: transparent; border: 0; border-left: 4px solid transparent; cursor: pointer; min-width: 0;
+/* hover tooltip on the map */
+.tip {
+  position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; max-width: 280px;
+  padding: 6px 10px 7px; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--gold); border-radius: 4px; box-shadow: 0 4px 14px var(--shadow);
 }
-.row:hover, .row:focus-visible { background: var(--panel); }
-.row.pinned { background: var(--panel); border-left-color: var(--accent); }
-.route-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.via { font-size: 12px; font-weight: 400; color: var(--muted); }
-.meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
-.meta .sw { width: 10px; height: 10px; border-radius: 50%; }
+.tip-name { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 15px; white-space: nowrap; }
+.tip-nums { font-family: var(--font-num); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* replay card */
+.replay {
+  position: absolute; z-index: 3; left: 12px; bottom: 12px; width: min(400px, calc(100% - 24px));
+  display: flex; flex-direction: column; gap: 2px; padding: 7px 8px 6px 12px;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--gold); border-radius: 5px;
+  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 20px var(--shadow); cursor: default;
+}
+.rp-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-right: 4px; }
+.rp-title { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-time { font-family: var(--font-num); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rp-row input[type="range"] { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+.rp-btn { width: 44px; padding: 0; }
+.rp-btn svg { width: 16px; height: 16px; fill: currentColor; }
+.rp-btn .i-pause, .rp-btn.playing .i-play { display: none; }
+.rp-btn.playing .i-pause { display: block; }
+.rp-speed { width: auto; min-width: 56px; padding-inline: 8px; font-family: var(--font-num); font-size: 14px; }
+
+.key { margin: 0; color: var(--muted); font-size: 14px; }
+
+/* right column: search on top, flight list below; as tall as the map column */
+.listcol { min-width: 0; position: relative; min-height: 560px; }
+.listpanel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--panel); border: 1px solid var(--trim); border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--frame-outer), 0 16px 36px -14px var(--shadow);
+}
+.find { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 4px; background: linear-gradient(var(--panel-2), var(--panel)); border-bottom: 1px solid var(--rule); }
+.find h2, .listhead {
+  margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 18px; line-height: 1.25; color: var(--gold);
+}
+.find-grid { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 6px; align-items: end; }
+.fld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fld > span { font-size: 14px; font-weight: 500; color: var(--muted); }
+.fld input {
+  width: 100%; min-width: 0; height: 44px; padding: 0 8px 0 10px; font-size: 16px;
+  background: var(--input-bg); border: 1px solid var(--trim); border-radius: 4px; box-shadow: inset 0 1px 3px var(--shadow-sm);
+}
+.fld input:hover { border-color: var(--gold); }
+.fld input::placeholder { color: var(--muted); opacity: 1; }
+.swap { padding: 0; }
+.find-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-bottom: 4px; }
+.result { margin: 0; font-size: 15px; color: var(--muted); min-width: 0; }
+.listhead {
+  padding: 10px 14px 9px;
+  background: linear-gradient(90deg, var(--gold), transparent 75%) left bottom / 100% 1px no-repeat;
+}
+.list { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.list li { min-width: 0; border-bottom: 1px solid var(--rule-soft); }
+.row {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px 10px 12px; text-align: left;
+  background: transparent; border: 0; border-left: 4px solid var(--fc, var(--rule)); cursor: pointer; min-width: 0;
+}
+.row:hover { background: var(--hover); }
+.row:focus-visible { outline-offset: -3px; }
+.row.pinned { background: var(--panel-2); border-left-color: var(--gold); box-shadow: inset 0 1px 0 var(--sheen); }
+.route-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-family: var(--font-display); font-size: 17px; font-weight: 400; min-width: 0; overflow-wrap: anywhere; }
+.row.pinned .route-name { color: var(--gold-bright); }
+.via { font-size: 14px; color: var(--muted); }
+.via .hit { color: var(--gold); font-weight: 700; }
+.meta { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .nums { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 0 18px; font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; }
 .nums span { white-space: nowrap; }
 .nums small { color: var(--muted); font-size: 11px; }
-.tag { font-size: 11px; font-family: var(--font-ui); padding: 0 6px; border: 1px solid var(--warn); color: var(--warn); border-radius: 3px; text-transform: uppercase; letter-spacing: 0.04em; }
-.empty { padding: 14px 12px; color: var(--muted); }
+.tag { font-family: var(--font-ui); font-size: 13px; line-height: 1.3; padding: 0 6px; border: 1px solid var(--warn); color: var(--warn); border-radius: 3px; }
+.empty { padding: 14px 14px; color: var(--muted); }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .list { max-height: none; }
+  .listcol { position: static; min-height: 0; }
+  .listpanel { position: static; }
+  .list { flex: none; overflow: visible; }
   .zoom { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .replay { left: 8px; bottom: 8px; width: calc(100% - 16px); padding: 4px 6px 3px 10px; gap: 0; }
+  .rp-title { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400&family=Marcellus&display=swap">
 
 <div class="app">
   <h1 class="vh">Flight Routes of Azeroth</h1>
@@ -174,25 +324,57 @@ button, input { font: inherit; color: inherit; }
         </div>
         <div class="legend" id="legend" role="group" aria-label="Factions"></div>
         <div class="zoom" role="group" aria-label="Zoom">
-          <button type="button" class="btn" id="zoomIn" aria-label="Zoom in">+</button>
-          <button type="button" class="btn" id="zoomOut" aria-label="Zoom out">&minus;</button>
+          <button type="button" class="btn" id="zoomIn" aria-label="Zoom in"><span class="pm">+</span></button>
+          <button type="button" class="btn" id="zoomOut" aria-label="Zoom out"><span class="pm">&minus;</span></button>
           <button type="button" class="btn" id="zoomReset">Reset view</button>
         </div>
       </div>
-      <div class="view" id="view" tabindex="0" role="application" aria-label="Map. Drag to pan, scroll or use plus and minus to zoom.">
+      <div class="view" id="view" tabindex="0" role="application" aria-label="Map. Drag to pan, scroll or use plus and minus to zoom. Click a route to pin it.">
         <div class="stage" id="stage" hidden>
           <img id="mapImg" alt="" draggable="false">
           <div class="tiles" id="tiles"></div>
           <svg id="overlay" aria-hidden="true"></svg>
         </div>
         <p class="mapnote" id="mapNote" hidden></p>
+        <div class="tip" id="tip" aria-hidden="true" hidden>
+          <div class="tip-name"><span class="sw" id="tipSw"></span><span id="tipName"></span></div>
+          <div class="tip-nums" id="tipNums"></div>
+        </div>
+        <div class="replay" id="replay" role="group" aria-label="Replay the pinned flight" hidden>
+          <div class="rp-head"><span class="rp-title" id="replayTitle"></span><span class="rp-time" id="replayTime">0:00 / 0:00</span></div>
+          <div class="rp-row">
+            <button type="button" class="btn rp-btn" id="replayPlay" aria-label="Play replay">
+              <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.2v11.6l9.2-5.8z"/></svg>
+              <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.4" y="2.4" width="3.3" height="11.2" rx="0.7"/><rect x="9.3" y="2.4" width="3.3" height="11.2" rx="0.7"/></svg>
+            </button>
+            <input type="range" id="replayScrub" min="0" max="1000" step="1" value="0" aria-label="Replay position">
+            <button type="button" class="btn rp-btn rp-speed" id="replaySpeed">&times;30</button>
+          </div>
+        </div>
       </div>
-      <p class="key">Circle: takeoff. Diamond: landing. Arrows point the way you flew.</p>
+      <p class="key">Circle: takeoff. Diamond: landing. Arrows point the way you flew. Hover a route for details, click it to pin it and replay the flight.</p>
     </section>
 
-    <aside class="listcol" aria-label="Flight list">
-      <h2>Flights, newest first</h2>
-      <ul class="list" id="list"></ul>
+    <aside class="listcol" aria-label="Flights">
+      <div class="listpanel">
+        <form class="find" id="findForm" role="search" aria-labelledby="findHead" autocomplete="off">
+          <h2 id="findHead">Find a route</h2>
+          <div class="find-grid">
+            <label class="fld"><span>From</span><input type="search" id="searchFrom" list="placeNames" placeholder="Any place" autocomplete="off" spellcheck="false"></label>
+            <button type="button" class="btn swap" id="searchSwap" aria-label="Swap From and To" title="Swap From and To">
+              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13M12.5 3.5 16 7l-3.5 3.5M17 13H4M7.5 9.5 4 13l3.5 3.5"/></svg>
+            </button>
+            <label class="fld"><span>To</span><input type="search" id="searchTo" list="placeNames" placeholder="Any place" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <datalist id="placeNames"></datalist>
+          <div class="find-foot">
+            <p class="result" id="searchResult" role="status"></p>
+            <button type="button" class="btn" id="searchClear" hidden>Clear</button>
+          </div>
+        </form>
+        <h2 class="listhead">Flights, newest first</h2>
+        <ul class="list" id="list"></ul>
+      </div>
     </aside>
   </div>
 </div>
@@ -266,6 +448,87 @@ function arrowSpots(pts, nw, nh) {
 }
 // ==ARROWS-END==
 
+// ==SEARCH-START==
+// Route search. A query matches a stop when the stop's full name ("Ratchet, The Barrens"), lowercased and
+// stripped to a-z and 0-9, contains the query stripped the same way. So "barrens" finds Ratchet and
+// Crossroads, and "gromgol" finds Grom'gol.
+function normQuery(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+// The ordered stops of a flight, full names: takeoff, each stop on the way, landing.
+function stopsOf(f) {
+  if (f.hops && f.hops.length) return [f.hops[0].from].concat(f.hops.map((h) => h.to));
+  return [f.from, f.to];
+}
+// Which stops satisfy the search: {i, j}, or null when the flight doesn't match. i is the From stop (one you
+// take off from or fly on from, so never the last), j the To stop (never the first), and i < j when both are
+// given. -1 means that side of the search is empty. Prefers the takeoff for From and the landing for To.
+function matchStops(f, fromQ, toQ) {
+  const a = normQuery(fromQ), b = normQuery(toQ);
+  if (!a && !b) return { i: -1, j: -1 };
+  const st = stopsOf(f).map(normQuery), last = st.length - 1;
+  if (!b) {
+    for (let i = 0; i < last; i++) if (st[i].includes(a)) return { i: i, j: -1 };
+    return null;
+  }
+  if (!a) {
+    for (let j = last; j > 0; j--) if (st[j].includes(b)) return { i: -1, j: j };
+    return null;
+  }
+  for (let i = 0; i < last; i++) {
+    if (!st[i].includes(a)) continue;
+    for (let j = last; j > i; j--) if (st[j].includes(b)) return { i: i, j: j };
+  }
+  return null;
+}
+function routeMatches(f, fromQ, toQ) {
+  return matchStops(f, fromQ, toQ) !== null;
+}
+// ==SEARCH-END==
+
+// ==REPLAY-START==
+// Where a recorded flight is at time t (seconds since takeoff). pts are [t, cx, cy] with cx/cy in 0..1.
+// Returns {x, y, a, dist}: the position in map pixels, the heading a in degrees (SVG, y down), and dist, the
+// path length flown so far in map pixels. t is clamped to the recording. Position is interpolated between
+// the two points around t; the heading comes from points a short way behind and ahead along the path, like
+// arrowSpots, so position jitter doesn't spin the marker.
+function posAt(pts, t, nw, nh) {
+  const n = pts.length;
+  if (!n) return { x: 0, y: 0, a: 0, dist: 0 };
+  const cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot((pts[i][1] - pts[i - 1][1]) * nw, (pts[i][2] - pts[i - 1][2]) * nh));
+  const total = cum[n - 1];
+  let i0 = 0, i1 = 0, u = 0;
+  if (n > 1 && t > pts[0][0]) {
+    if (t >= pts[n - 1][0]) { i0 = n - 1; i1 = n - 1; }
+    else {
+      let lo = 0, hi = n - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m][0] <= t) lo = m; else hi = m; }
+      i0 = lo; i1 = hi;
+      const span = pts[hi][0] - pts[lo][0];
+      u = span > 0 ? (t - pts[lo][0]) / span : 0;
+    }
+  }
+  const x = (pts[i0][1] + (pts[i1][1] - pts[i0][1]) * u) * nw;
+  const y = (pts[i0][2] + (pts[i1][2] - pts[i0][2]) * u) * nh;
+  const dist = cum[i0] + (cum[i1] - cum[i0]) * u;
+  const at = (d) => {
+    d = Math.min(total, Math.max(0, d));
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= d) lo = m; else hi = m; }
+    const seg = cum[hi] - cum[lo], v = seg > 0 ? (d - cum[lo]) / seg : 0;
+    return [(pts[lo][1] + (pts[hi][1] - pts[lo][1]) * v) * nw, (pts[lo][2] + (pts[hi][2] - pts[lo][2]) * v) * nh];
+  };
+  let a = 0;
+  if (total > 0) {
+    const delta = Math.max(8, Math.min(24, total * 0.03));
+    const p0 = at(dist - delta), p1 = at(dist + delta);
+    a = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI;
+  }
+  return { x: x, y: y, a: a, dist: dist };
+}
+// ==REPLAY-END==
+
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -279,22 +542,33 @@ function arrowSpots(pts, nw, nh) {
   const FACTION_COLOR = { Alliance: '#1b55a0', Horde: '#b3231a', Other: '#3a6a2c' };
   const groupOf = (f) => (f.faction === 'Alliance' || f.faction === 'Horde' ? f.faction : 'Other');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const narrow = window.matchMedia('(max-width: 900px)');
+  const SPEEDS = [10, 30, 100];
 
   const view = $('view'), stage = $('stage'), img = $('mapImg'), tilesEl = $('tiles'), svg = $('overlay');
+  const tip = $('tip'), card = $('replay'), scrub = $('replayScrub'), playBtn = $('replayPlay'), speedBtn = $('replaySpeed');
+  const inFrom = $('searchFrom'), inTo = $('searchTo');
   const state = {
     flights: [], loadError: '',
     cont: 1414, hidden: new Set(), pinned: null, hover: null,
-    imgError: false, pendingFit: null,
+    qFrom: '', qTo: '', match: null, // match: Map of flight id -> {i, j} while a search is active, else null
+    imgError: false, pendingFit: null, // pendingFit: flight ids to fit once the map image is in
     nw: 1002, nh: 668, vw: 0, vh: 0, tx: 0, ty: 0, s: 1, minS: 0.1, maxS: 4, atFit: true
   };
-  let routeEls = new Map(), markerEls = [], labelEls = [], gRoutes = null, scaled = [];
-  let anim = 0, idleTimer = 0, tileTimer = 0;
+  let routeEls = new Map(), markerEls = [], labelEls = [], gRoutes = null, gTrail = null, gFlyer = null, scaled = [];
+  let anim = 0, idleTimer = 0, tileTimer = 0, mapHover = null, lastFitKey = '';
+  // replay of the pinned flight; t is game seconds since takeoff
+  const rp = { id: null, t: 0, t0: 0, tEnd: 0, total: 0, speed: 30, playing: false, raf: 0, last: 0, trail: null, casing: null, flyer: null };
 
   // ---------- helpers ----------
   const short = (name) => String(name).split(',')[0].trim();
   const fmtInt = (v) => Math.round(v).toLocaleString('en-US');
   const fmtDur = (sec) => { const t = Math.round(sec); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const fmtDate = (ts) => new Date(ts * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const searchActive = () => state.match !== null;
+  const matches = (f) => state.match === null || state.match.has(f.id);
+  const shown = (f) => matches(f) && !state.hidden.has(groupOf(f));
+  const ptsAttr = (f) => f.pts.map((p) => (p[1] * state.nw).toFixed(1) + ',' + (p[2] * state.nh).toFixed(1)).join(' ');
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -312,10 +586,57 @@ function arrowSpots(pts, nw, nh) {
     state.flights = list.slice().sort((a, b) => b.started - a.started);
     state.flights.forEach((f, i) => { f.id = i; });
     state.pinned = null; state.hover = null; state.hidden = new Set(); state.pendingFit = null;
+    computeMatch();
     const latest = state.flights[0];
     const cont = latest && CONT[latest.continent] ? latest.continent : 1414;
     renderAll();
     setContinent(cont, true);
+  }
+
+  // ---------- search ----------
+  function computeMatch() {
+    state.qFrom = inFrom.value; state.qTo = inTo.value;
+    if (!normQuery(state.qFrom) && !normQuery(state.qTo)) { state.match = null; return; }
+    const m = new Map();
+    for (const f of state.flights) {
+      const r = matchStops(f, state.qFrom, state.qTo);
+      if (r) m.set(f.id, r);
+    }
+    state.match = m;
+  }
+  // The continent to show for the current search: stay unless it has nothing to show and the other one has.
+  function pickContinent() {
+    if (!searchActive()) return state.cont;
+    const has = (c) => state.flights.some((f) => f.continent === c && shown(f));
+    if (has(state.cont)) return state.cont;
+    for (const c in CONT) if (has(Number(c))) return Number(c);
+    return state.cont;
+  }
+  // Re-filter after the search boxes changed. Returns whether a search was active before.
+  function applySearch() {
+    const was = searchActive();
+    computeMatch();
+    if (!searchActive()) lastFitKey = '';
+    const pf = state.flights[state.pinned];
+    if (pf && !shown(pf)) state.pinned = null;
+    const hf = state.flights[state.hover];
+    if (hf && !shown(hf)) { state.hover = null; mapHover = null; hideTip(); }
+    renderList();
+    const c = pickContinent();
+    if (c !== state.cont) setContinent(c);
+    else { renderCounts(); renderOverlay(); updateNote(); }
+    return was;
+  }
+  // Fit the view to the matching routes on this continent. Without force, the same search isn't fitted twice.
+  function fitSearch(force) {
+    if (!searchActive()) return;
+    const key = normQuery(state.qFrom) + '>' + normQuery(state.qTo) + '@' + state.cont;
+    if (!force && key === lastFitKey) return;
+    lastFitKey = key;
+    const ids = state.flights.filter((f) => f.continent === state.cont && shown(f) && f.pts.length >= 2).map((f) => f.id);
+    if (!ids.length) return;
+    if (stage.hidden) state.pendingFit = ids;
+    else fitRoutes(ids, true);
   }
 
   // ---------- render: legend, list, counts ----------
@@ -337,33 +658,62 @@ function arrowSpots(pts, nw, nh) {
       b.addEventListener('click', () => {
         if (state.hidden.has(name)) state.hidden.delete(name); else state.hidden.add(name);
         const pf = state.flights[state.pinned];
-        if (pf && state.hidden.has(groupOf(pf))) state.pinned = null;
-        renderLegend(); renderList(); renderOverlay(); applyHighlight(); updateNote();
+        if (pf && !shown(pf)) state.pinned = null;
+        renderLegend(); renderList(); renderOverlay(); updateNote();
       });
       box.append(b);
     }
   }
   function renderCounts() {
     for (const c in CONT) {
-      $(CONT[c].count).textContent = String(state.flights.filter((f) => f.continent === Number(c)).length);
+      $(CONT[c].count).textContent = String(state.flights.filter((f) => f.continent === Number(c) && matches(f)).length);
       $(CONT[c].btn).setAttribute('aria-pressed', Number(c) === state.cont ? 'true' : 'false');
     }
+  }
+  function renderPlaces() {
+    const names = new Set();
+    for (const f of state.flights) {
+      names.add(short(f.from)); names.add(short(f.to));
+      for (const h of f.hops) { names.add(short(h.from)); names.add(short(h.to)); }
+    }
+    names.delete('');
+    const dl = $('placeNames');
+    dl.textContent = '';
+    for (const n of Array.from(names).sort((a, b) => a.localeCompare(b))) {
+      const o = document.createElement('option');
+      o.value = n;
+      dl.append(o);
+    }
+  }
+  function renderResult(n) {
+    const total = state.flights.length;
+    const r = $('searchResult');
+    if (!total) r.textContent = 'No flights yet';
+    else if (n === total) r.textContent = total + (total === 1 ? ' flight' : ' flights');
+    else if (!n) r.textContent = searchActive() ? 'No flights match' : 'No flights shown';
+    else r.textContent = n + ' of ' + total + ' flights';
+    $('searchClear').hidden = !(inFrom.value || inTo.value);
   }
   function renderList() {
     const ul = $('list');
     ul.textContent = '';
-    const shown = state.flights.filter((f) => !state.hidden.has(groupOf(f)));
-    if (!shown.length) {
-      const li = el('li', 'empty', state.flights.length ? 'Both factions are hidden. Turn one on above.' : 'No flights to show.');
-      ul.append(li);
+    const list = state.flights.filter(shown);
+    renderResult(list.length);
+    if (!list.length) {
+      let msg = 'No flights to show.';
+      if (state.flights.length && searchActive() && !state.match.size) msg = 'No flights match this search. Try part of a name, or clear the search.';
+      else if (state.flights.length && searchActive()) msg = 'The matching flights are hidden. Turn their faction on above.';
+      else if (state.flights.length) msg = 'Both factions are hidden. Turn one on above.';
+      ul.append(el('li', 'empty', msg));
       return;
     }
-    for (const f of shown) {
+    for (const f of list) {
       const li = el('li');
       const b = el('button', 'row');
       b.type = 'button';
       b.id = 'row-' + f.id;
       b.dataset.id = f.id;
+      b.style.setProperty('--fc', FACTION_COLOR[groupOf(f)]);
       b.setAttribute('aria-pressed', state.pinned === f.id ? 'true' : 'false');
       if (state.pinned === f.id) b.classList.add('pinned');
 
@@ -371,14 +721,23 @@ function arrowSpots(pts, nw, nh) {
       name.append(el('span', '', short(f.from) + ' → ' + short(f.to)));
       if (!f.complete) name.append(el('span', 'tag', 'partial'));
       b.append(name);
+      // stops on the way; a stop the search matched is shown in gold (via index k is stop k + 1)
       const stops = f.hops.slice(0, -1).map((h) => short(h.to));
-      if (stops.length) b.append(el('div', 'via', 'via ' + stops.join(', ')));
+      if (stops.length) {
+        const m = state.match ? state.match.get(f.id) : null;
+        const via = el('div', 'via');
+        via.append('via ');
+        stops.forEach((s, k) => {
+          if (k) via.append(', ');
+          if (m && (m.i === k + 1 || m.j === k + 1)) via.append(el('span', 'hit', s));
+          else via.append(s);
+        });
+        b.append(via);
+      }
 
       const meta = el('div', 'meta');
-      const sw = el('span', 'sw');
-      sw.style.background = FACTION_COLOR[groupOf(f)];
       const when = f.started ? fmtDate(f.started) : 'Unknown time';
-      meta.append(sw, el('span', '', groupOf(f)), el('span', '', when));
+      meta.append(el('span', '', groupOf(f)), el('span', '', when));
       if (CONT[f.continent]) meta.append(el('span', '', CONT[f.continent].name));
       b.append(meta);
 
@@ -398,16 +757,19 @@ function arrowSpots(pts, nw, nh) {
     }
   }
   function renderAll() {
-    renderLegend(); renderList(); renderCounts();
+    renderLegend(); renderPlaces(); renderList(); renderCounts();
   }
   function updateNote() {
     const note = $('mapNote');
+    const name = CONT[state.cont].name;
     const onCont = state.flights.filter((f) => f.continent === state.cont);
+    const hits = onCont.filter(matches);
     let msg = '';
     if (state.imgError) msg = 'Map image ' + CONT[state.cont].img + ' was not found next to this page.';
     else if (!state.flights.length) msg = state.loadError ? 'Could not load the flight data (' + state.loadError + ').' : 'No flights recorded yet.';
-    else if (!onCont.length) msg = 'No ' + CONT[state.cont].name + ' flights recorded yet.';
-    else if (onCont.every((f) => state.hidden.has(groupOf(f)))) msg = 'All ' + CONT[state.cont].name + ' flights are hidden.';
+    else if (!onCont.length) msg = 'No ' + name + ' flights recorded yet.';
+    else if (!hits.length) msg = 'No matching flights on ' + name + '.';
+    else if (hits.every((f) => state.hidden.has(groupOf(f)))) msg = searchActive() ? 'All matching ' + name + ' flights are hidden.' : 'All ' + name + ' flights are hidden.';
     note.textContent = msg;
     note.hidden = !msg;
   }
@@ -418,9 +780,11 @@ function arrowSpots(pts, nw, nh) {
     routeEls = new Map(); markerEls = []; labelEls = []; scaled = [];
     svg.setAttribute('viewBox', '0 0 ' + state.nw + ' ' + state.nh);
     gRoutes = sv('g', {});
+    gTrail = sv('g', { class: 'rplayer' });
+    gFlyer = sv('g', { class: 'rplayer' });
     const gMarks = sv('g', {}), gLabels = sv('g', {});
-    svg.append(gRoutes, gMarks, gLabels);
-    const flights = state.flights.filter((f) => f.continent === state.cont && !state.hidden.has(groupOf(f)) && f.pts.length >= 2);
+    svg.append(gRoutes, gTrail, gMarks, gLabels, gFlyer);
+    const flights = state.flights.filter((f) => f.continent === state.cont && shown(f) && f.pts.length >= 2);
     const labels = []; // {x, y, name, ids}
     const place = (f, p, nodeName, kind) => {
       const x = p[1] * state.nw, y = p[2] * state.nh;
@@ -440,15 +804,21 @@ function arrowSpots(pts, nw, nh) {
     };
     for (const f of flights) {
       const g = sv('g', { class: 'route' });
-      const pts = f.pts.map((p) => (p[1] * state.nw).toFixed(1) + ',' + (p[2] * state.nh).toFixed(1)).join(' ');
+      const pts = ptsAttr(f);
       const color = FACTION_COLOR[groupOf(f)];
-      g.append(sv('polyline', { class: 'route-halo', points: pts }), sv('polyline', { class: 'route-line', points: pts, stroke: color }));
+      g.append(
+        sv('polyline', { class: 'route-halo', points: pts }),
+        sv('polyline', { class: 'route-line', points: pts, stroke: color }),
+        sv('polyline', { class: 'route-core', points: pts })
+      );
       for (const sp of arrowSpots(f.pts, state.nw, state.nh)) {
         const ag = sv('g', {});
         ag.append(sv('polygon', { points: '5,0 -4,-3.8 -4,3.8', fill: color, class: 'mk' }));
         g.append(ag);
         scaled.push({ g: ag, x: sp.x, y: sp.y, a: sp.a });
       }
+      // invisible wide line that takes the pointer for hover and click on the map
+      g.append(sv('polyline', { class: 'route-hit', points: pts, 'data-id': f.id }));
       gRoutes.append(g);
       routeEls.set(f.id, g);
       place(f, f.pts[0], f.from, 'start');
@@ -463,12 +833,17 @@ function arrowSpots(pts, nw, nh) {
       scaled.push({ g: g, x: l.x, y: l.y });
       labelEls.push({ ids: l.ids, el: t });
     }
+    buildReplay();
     applyScaled();
     applyHighlight();
   }
+  // Markers, labels, arrows and the replay marker keep a constant screen size: scale(1/s) about their spot.
+  function setScaled(o, k) {
+    o.g.setAttribute('transform', 'translate(' + o.x.toFixed(2) + ' ' + o.y.toFixed(2) + ')' + (o.a !== undefined ? ' rotate(' + o.a.toFixed(1) + ')' : '') + ' scale(' + k + ')');
+  }
   function applyScaled() {
     const k = 1 / state.s;
-    for (const o of scaled) o.g.setAttribute('transform', 'translate(' + o.x.toFixed(1) + ' ' + o.y.toFixed(1) + ')' + (o.a !== undefined ? ' rotate(' + o.a.toFixed(1) + ')' : '') + ' scale(' + k + ')');
+    for (const o of scaled) setScaled(o, k);
   }
   function applyHighlight() {
     const active = state.hover !== null ? state.hover : state.pinned;
@@ -479,6 +854,9 @@ function arrowSpots(pts, nw, nh) {
     if (active !== null && routeEls.has(active)) gRoutes.append(routeEls.get(active));
     for (const m of markerEls) m.el.classList.toggle('dim', active !== null && m.id !== active);
     for (const l of labelEls) l.el.classList.toggle('dim', active !== null && !l.ids.has(active));
+    const dimReplay = rp.id !== null && active !== null && active !== rp.id;
+    if (gTrail) gTrail.classList.toggle('dim', dimReplay);
+    if (gFlyer) gFlyer.classList.toggle('dim', dimReplay);
     document.querySelectorAll('.row').forEach((r) => {
       const on = state.pinned === Number(r.dataset.id);
       r.classList.toggle('pinned', on);
@@ -486,11 +864,122 @@ function arrowSpots(pts, nw, nh) {
     });
   }
 
+  // ---------- replay of the pinned flight ----------
+  function clearReplayGraphics() {
+    if (gTrail) gTrail.textContent = '';
+    if (gFlyer) gFlyer.textContent = '';
+    if (rp.flyer) { const i = scaled.indexOf(rp.flyer); if (i >= 0) scaled.splice(i, 1); }
+    rp.trail = null; rp.casing = null; rp.flyer = null;
+  }
+  // (Re)build the replay for the pinned flight if it is drawn on this continent, else remove it.
+  // Rebuilding the same flight keeps its position; playback always stops.
+  function buildReplay() {
+    const id = state.pinned;
+    const f = id !== null ? state.flights[id] : null;
+    const keepT = f && rp.id === id ? rp.t : null;
+    replayStop();
+    clearReplayGraphics();
+    if (!f || !routeEls.has(id) || f.pts.length < 2) { rp.id = null; card.hidden = true; return; }
+    rp.id = id;
+    rp.t0 = f.pts[0][0];
+    rp.tEnd = f.pts[f.pts.length - 1][0];
+    rp.t = keepT !== null ? Math.min(rp.tEnd, Math.max(rp.t0, keepT)) : rp.t0;
+    rp.total = posAt(f.pts, Infinity, state.nw, state.nh).dist;
+    if (rp.total > 0) {
+      // pathLength makes the dash units exactly our own cumulative length in map px
+      const L = rp.total.toFixed(3), pts = ptsAttr(f);
+      rp.casing = sv('polyline', { class: 'trail-casing', points: pts, pathLength: L, 'stroke-dasharray': L + ' ' + L, 'stroke-dashoffset': L });
+      rp.trail = sv('polyline', { class: 'trail', points: pts, pathLength: L, 'stroke-dasharray': L + ' ' + L, 'stroke-dashoffset': L });
+      gTrail.append(rp.casing, rp.trail);
+    }
+    // a gold winged arrow, drawn in screen px pointing along +x
+    const fg = sv('g', { class: 'flyer' });
+    fg.append(
+      sv('circle', { class: 'glow', r: 14, opacity: 0.2 }),
+      sv('circle', { class: 'glow', r: 8.5, opacity: 0.3 }),
+      sv('path', { class: 'fly', d: 'M-2,0 L-12.5,-8 L-9.5,0 L-12.5,8 Z' }),
+      sv('path', { class: 'fly', d: 'M13,0 L-5,-9.5 L-1,0 L-5,9.5 Z' })
+    );
+    gFlyer.append(fg);
+    rp.flyer = { g: fg, x: 0, y: 0, a: 0 };
+    scaled.push(rp.flyer);
+    $('replayTitle').textContent = short(f.from) + ' → ' + short(f.to);
+    syncReplayControls();
+    card.hidden = false;
+    drawReplay();
+  }
+  function drawReplay() {
+    const f = state.flights[rp.id];
+    if (!f || !rp.flyer) return;
+    const p = posAt(f.pts, rp.t, state.nw, state.nh);
+    if (rp.trail) {
+      const off = Math.max(0, rp.total - p.dist).toFixed(3);
+      rp.trail.setAttribute('stroke-dashoffset', off);
+      rp.casing.setAttribute('stroke-dashoffset', off);
+    }
+    rp.flyer.x = p.x; rp.flyer.y = p.y; rp.flyer.a = p.a;
+    setScaled(rp.flyer, 1 / state.s);
+    const span = rp.tEnd - rp.t0;
+    scrub.value = String(span > 0 ? Math.round((rp.t - rp.t0) / span * 1000) : 0);
+    $('replayTime').textContent = fmtDur(rp.t) + ' / ' + fmtDur(rp.tEnd);
+  }
+  function syncReplayControls() {
+    playBtn.hidden = reduceMotion.matches;
+    speedBtn.hidden = reduceMotion.matches;
+    playBtn.classList.toggle('playing', rp.playing);
+    playBtn.setAttribute('aria-label', rp.playing ? 'Pause replay' : 'Play replay');
+    speedBtn.textContent = '×' + rp.speed;
+    speedBtn.setAttribute('aria-label', 'Speed ×' + rp.speed + ', change');
+  }
+  function replayStop() {
+    cancelAnimationFrame(rp.raf);
+    rp.raf = 0;
+    rp.playing = false;
+    syncReplayControls();
+  }
+  function replayPlay() {
+    if (reduceMotion.matches || rp.id === null) return;
+    if (rp.t >= rp.tEnd) rp.t = rp.t0;
+    rp.playing = true;
+    rp.last = performance.now();
+    syncReplayControls();
+    cancelAnimationFrame(rp.raf);
+    rp.raf = requestAnimationFrame(replayTick);
+  }
+  function replayTick() {
+    if (!rp.playing) return;
+    const now = performance.now();
+    const dt = Math.min(0.25, Math.max(0, (now - rp.last) / 1000));
+    rp.last = now;
+    rp.t = Math.min(rp.tEnd, rp.t + dt * rp.speed);
+    drawReplay();
+    if (rp.t >= rp.tEnd) { replayStop(); return; }
+    rp.raf = requestAnimationFrame(replayTick);
+  }
+  playBtn.addEventListener('click', () => { if (rp.playing) replayStop(); else replayPlay(); });
+  speedBtn.addEventListener('click', () => {
+    rp.speed = SPEEDS[(SPEEDS.indexOf(rp.speed) + 1) % SPEEDS.length];
+    syncReplayControls();
+  });
+  scrub.addEventListener('input', () => {
+    if (rp.id === null) return;
+    rp.t = rp.t0 + (Number(scrub.value) / 1000) * (rp.tEnd - rp.t0);
+    rp.last = performance.now();
+    drawReplay();
+  });
+  // the card sits on the map: keep its clicks and keys away from map panning and arrow-key panning
+  card.addEventListener('pointerdown', (e) => e.stopPropagation());
+  card.addEventListener('keydown', (e) => e.stopPropagation());
+  reduceMotion.addEventListener('change', () => { if (reduceMotion.matches) replayStop(); syncReplayControls(); });
+
   // ---------- continent / image ----------
   function setContinent(c, force) {
     if (!force && c === state.cont) return;
     state.cont = c;
     renderCounts();
+    replayStop();
+    card.hidden = true;
+    hideTip();
     state.imgError = false;
     stage.hidden = true;
     clearTiles();
@@ -513,19 +1002,24 @@ function arrowSpots(pts, nw, nh) {
     renderOverlay();
     updateNote();
     if (state.pendingFit !== null) {
-      const id = state.pendingFit;
+      const ids = state.pendingFit;
       state.pendingFit = null;
-      fitRoute(id, false);
+      fitRoutes(ids, false);
     } else resetView(false);
   }
 
   // ---------- view transform ----------
   function measure() {
-    const r = view.getBoundingClientRect();
-    state.vw = r.width; state.vh = r.height;
+    // the padding box: the stage is positioned inside the frame's border
+    state.vw = view.clientWidth; state.vh = view.clientHeight;
     const fit = Math.min(state.vw / state.nw, state.vh / state.nh) || 0.1;
     state.minS = fit;
     state.maxS = Math.max(fit * 4, 6);
+  }
+  // pointer position inside the view's padding box
+  function viewPoint(clientX, clientY) {
+    const r = view.getBoundingClientRect();
+    return { x: clientX - r.left - view.clientLeft, y: clientY - r.top - view.clientTop };
   }
   function clampView(tx, ty, s) {
     const w = state.nw * s, h = state.nh * s;
@@ -619,8 +1113,9 @@ function arrowSpots(pts, nw, nh) {
     s = Math.min(state.maxS, Math.max(state.minS, s));
     if (!animate || reduceMotion.matches) { setView(tx, ty, s); return; }
     const from = { tx: state.tx, ty: state.ty, s: state.s }, t0 = performance.now(), dur = 260;
-    const step = (now) => {
-      const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    // performance.now() rather than the frame timestamp, which can be earlier than t0 (p < 0 overshoots)
+    const step = () => {
+      const p = Math.min(1, Math.max(0, (performance.now() - t0) / dur)), e = 1 - Math.pow(1 - p, 3);
       const ss = from.s * Math.pow(s / from.s, e);
       setView(from.tx + (tx - from.tx) * e, from.ty + (ty - from.ty) * e, ss);
       if (p < 1) anim = requestAnimationFrame(step);
@@ -636,49 +1131,114 @@ function arrowSpots(pts, nw, nh) {
     const k = s / state.s;
     animateTo(px - (px - state.tx) * k, py - (py - state.ty) * k, s, animate);
   }
-  function fitRoute(id, animate) {
-    const f = state.flights[id];
-    if (!f || f.pts.length < 2) return;
-    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
-    for (const p of f.pts) { x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); y0 = Math.min(y0, p[2]); y1 = Math.max(y1, p[2]); }
+  // Fit the view to the union of the given routes' bounding boxes, with a 1.4 margin. While the replay card
+  // shows, fit into the area above it so the card doesn't cover the route's end on small maps.
+  function fitRoutes(ids, animate) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
+    for (const id of ids) {
+      const f = state.flights[id];
+      if (!f || f.pts.length < 2) continue;
+      n++;
+      for (const p of f.pts) { x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); y0 = Math.min(y0, p[2]); y1 = Math.max(y1, p[2]); }
+    }
+    if (!n) return;
+    const pad = card.hidden ? 0 : Math.min(card.offsetHeight + 12, state.vh * 0.4);
+    const ah = state.vh - pad;
     const w = Math.max((x1 - x0) * state.nw, 40), h = Math.max((y1 - y0) * state.nh, 40);
-    const s = Math.min(state.vw / (w * 1.4), state.vh / (h * 1.4));
+    const s = Math.min(state.vw / (w * 1.4), ah / (h * 1.4));
     const cs = Math.min(state.maxS, Math.max(state.minS, s));
     const cx = ((x0 + x1) / 2) * state.nw, cy = ((y0 + y1) / 2) * state.nh;
-    animateTo(state.vw / 2 - cx * cs, state.vh / 2 - cy * cs, cs, animate);
+    animateTo(state.vw / 2 - cx * cs, ah / 2 - cy * cs, cs, animate);
+  }
+  function unpin() {
+    state.pinned = null;
+    buildReplay();
+    applyHighlight();
   }
   function selectFlight(id) {
     const f = state.flights[id];
     if (!f) return;
-    if (state.pinned === id) { state.pinned = null; applyHighlight(); return; }
+    if (state.pinned === id) { unpin(); return; }
     state.pinned = id;
     if (state.hidden.has(groupOf(f))) { state.hidden.delete(groupOf(f)); renderLegend(); }
     if (CONT[f.continent] && f.continent !== state.cont) {
-      state.pendingFit = id;
+      state.pendingFit = [id];
       renderList();
       setContinent(f.continent);
       applyHighlight();
       return;
     }
     renderOverlay();
+    fitRoutes([id], true);
+    if (narrow.matches) view.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
+  // Bring a flight's row into view inside the list only (block: nearest); never scrolls the page.
+  function scrollRowIntoList(id) {
+    const ul = $('list'), row = $('row-' + id);
+    if (!row) return;
+    const r = row.getBoundingClientRect(), u = ul.getBoundingClientRect();
+    if (r.top < u.top) ul.scrollTop += r.top - u.top;
+    else if (r.bottom > u.bottom) ul.scrollTop += Math.min(r.bottom - u.bottom, r.top - u.top);
+  }
+
+  // ---------- hover tooltip on the map ----------
+  function hitId(t) {
+    if (!t || !t.classList || !t.classList.contains('route-hit')) return null;
+    const id = Number(t.getAttribute('data-id'));
+    return Number.isInteger(id) && state.flights[id] ? id : null;
+  }
+  function setMapHover(id) {
+    if (id === mapHover) return;
+    mapHover = id;
+    state.hover = id;
     applyHighlight();
-    fitRoute(id, true);
-    if (window.matchMedia('(max-width: 900px)').matches) view.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
+  function hideTip() { tip.hidden = true; }
+  function showTip(id, clientX, clientY) {
+    const f = state.flights[id];
+    if (!f) { hideTip(); return; }
+    if (tip.dataset.id !== String(id)) {
+      tip.dataset.id = String(id);
+      $('tipSw').style.background = FACTION_COLOR[groupOf(f)];
+      $('tipName').textContent = short(f.from) + ' → ' + short(f.to);
+      $('tipNums').textContent = groupOf(f) + ' · ' + fmtDur(f.duration) + ' · ' + fmtInt(f.distance) + ' yd';
+    }
+    tip.hidden = false;
+    const p = viewPoint(clientX, clientY), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = p.x + 14, y = p.y + 18;
+    if (x + w > state.vw - 6) x = p.x - w - 12;
+    if (y + h > state.vh - 6) y = p.y - h - 12;
+    x = Math.max(6, Math.min(state.vw - w - 6, x));
+    y = Math.max(6, y);
+    tip.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  }
+  function hoverAt(e) {
+    if (e.pointerType === 'touch') return;
+    const inCard = e.target && e.target.closest && e.target.closest('.replay');
+    const id = inCard ? null : hitId(e.target);
+    setMapHover(id);
+    if (id !== null) showTip(id, e.clientX, e.clientY); else hideTip();
   }
 
   // ---------- map input ----------
+  // A press that moves under 5 px with one pointer is a click: on a route it pins it, on the map it unpins.
+  // The view captures the pointer, so the route under the press is read from pointerdown's target.
   const ptrs = new Map();
+  let press = null; // {id, x, y, moved, multi}
   view.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     cancelAnimationFrame(anim);
+    if (!ptrs.size) press = { id: hitId(e.target), x: e.clientX, y: e.clientY, moved: false, multi: false };
+    else if (press) press.multi = true;
     try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     view.classList.add('grabbing');
+    hideTip();
   });
   view.addEventListener('pointermove', (e) => {
     const prev = ptrs.get(e.pointerId);
-    if (!prev) return;
-    const r = view.getBoundingClientRect();
+    if (!prev) { hoverAt(e); return; }
+    if (press && !press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 5) { press.moved = true; setMapHover(null); }
     if (ptrs.size === 1) {
       setView(state.tx + e.clientX - prev.x, state.ty + e.clientY - prev.y, state.s);
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -686,22 +1246,32 @@ function arrowSpots(pts, nw, nh) {
       const other = Array.from(ptrs.entries()).find((p) => p[0] !== e.pointerId)[1];
       const d0 = Math.hypot(prev.x - other.x, prev.y - other.y) || 1;
       const d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
-      const m0x = (prev.x + other.x) / 2 - r.left, m0y = (prev.y + other.y) / 2 - r.top;
-      const m1x = (e.clientX + other.x) / 2 - r.left, m1y = (e.clientY + other.y) / 2 - r.top;
+      const m0 = viewPoint((prev.x + other.x) / 2, (prev.y + other.y) / 2);
+      const m1 = viewPoint((e.clientX + other.x) / 2, (e.clientY + other.y) / 2);
       const s = Math.min(state.maxS, Math.max(state.minS, state.s * d1 / d0));
       const k = s / state.s;
-      setView(m1x - (m0x - state.tx) * k, m1y - (m0y - state.ty) * k, s);
+      setView(m1.x - (m0.x - state.tx) * k, m1.y - (m0.y - state.ty) * k, s);
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
   });
   const endPtr = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) view.classList.remove('grabbing'); };
-  view.addEventListener('pointerup', endPtr);
-  view.addEventListener('pointercancel', endPtr);
+  view.addEventListener('pointerup', (e) => {
+    const single = ptrs.size === 1 && ptrs.has(e.pointerId);
+    endPtr(e);
+    const p = press;
+    if (!ptrs.size) press = null;
+    if (!p || !single || p.moved || p.multi) return;
+    if (p.id !== null) { selectFlight(p.id); scrollRowIntoList(p.id); }
+    else if (state.pinned !== null) unpin();
+  });
+  view.addEventListener('pointercancel', (e) => { endPtr(e); press = null; });
+  view.addEventListener('pointerleave', () => { if (!ptrs.size) { setMapHover(null); hideTip(); } });
   view.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const r = view.getBoundingClientRect();
+    hideTip();
+    const p = viewPoint(e.clientX, e.clientY);
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-dy * 0.0015), false);
+    zoomAt(p.x, p.y, Math.exp(-dy * 0.0015), false);
   }, { passive: false });
   view.addEventListener('keydown', (e) => {
     const step = 60;
@@ -728,6 +1298,32 @@ function arrowSpots(pts, nw, nh) {
       if (wasFit) resetView(false); else setView(state.tx, state.ty, state.s);
     }).observe(view);
   }
+
+  // ---------- search input ----------
+  // Filter as you type; fit the view when the entry is committed (change: Enter, a picked suggestion, blur).
+  for (const inp of [inFrom, inTo]) {
+    inp.addEventListener('input', (e) => {
+      const was = applySearch();
+      if (was && !searchActive()) resetView(true);
+      else if (e.inputType === 'insertReplacementText') fitSearch(false); // picked from the suggestions
+    });
+    inp.addEventListener('change', () => fitSearch(false));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fitSearch(true); } });
+  }
+  $('findForm').addEventListener('submit', (e) => { e.preventDefault(); fitSearch(true); });
+  $('searchSwap').addEventListener('click', () => {
+    const a = inFrom.value;
+    inFrom.value = inTo.value;
+    inTo.value = a;
+    applySearch();
+    fitSearch(true);
+  });
+  $('searchClear').addEventListener('click', () => {
+    inFrom.value = '';
+    inTo.value = '';
+    if (applySearch()) resetView(true);
+    inFrom.focus();
+  });
 
   // ---------- start ----------
   async function start() {

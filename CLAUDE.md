@@ -80,7 +80,11 @@ Each flight has these fields:
 
 ## The map page
 
-- **File format.** It's a single file with **no `<!doctype>`, `<html>`, `<head>` or `<body>` on purpose**. The claude.ai Artifact publisher wraps it, and browsers are fine with it locally. It starts with `<meta charset="utf-8">` (without it Chromium sometimes decodes the file:// page as Windows-1252 and "→" shows as "â†’"), then `<title>`, then `<meta name="claude:viewport-fit-sides" content="cover">`, then `<style>`.
+- **File format.** It's a single file with **no `<!doctype>`, `<html>`, `<head>` or `<body>` on purpose**. The claude.ai Artifact publisher wraps it, and browsers are fine with it locally. It starts with `<meta charset="utf-8">` (without it Chromium sometimes decodes the file:// page as Windows-1252 and "→" shows as "â†’"), then `<title>`, then `<meta name="claude:search">`, then `<meta name="viewport">`, then `<meta name="claude:viewport-fit-sides" content="cover">`, then `<style>`.
+- **Look (2026-12-13).** "Flight master's chart": dark leather/stone panels with gold trim (light theme is the same by day), a gold-framed map with a static vignette. Fonts: Marcellus (route names, headings, continent buttons), Alegreya Sans (UI text), IBM Plex Mono (numbers). No SVG/CSS filters or blend modes anywhere on the map: they jank zooming.
+- **Search.** From/To boxes above the list (`searchFrom`, `searchTo`, a datalist of place names, swap, Clear). The pure functions `normQuery`, `stopsOf`, `matchStops` and `routeMatches` sit between `==SEARCH-START==`/`==SEARCH-END==`. A query matches full stop names ("barrens" works), ignoring case and punctuation, and stops along the way count: From matches any stop but the last, To any stop but the first, and with both, From must come before To. The search filters the list, the map and the continent counts, switches continent if only the other one has matches, and fits the view to the matches on `change` (`fitRoutes(ids)`).
+- **Map clicks.** Each route has an invisible wide hit line. Hovering shows a tooltip. A press that moves under 5 px is a click: on a route it pins it, on empty map it unpins. Because the view captures the pointer, the route is read from `pointerdown`'s target, not from a `click` event.
+- **Replay.** A pinned route gets a card at the bottom left with play/pause, a scrubber (`replayScrub`) and a ×10/×30/×100 speed button. A gold marker flies the recorded `t` and the flown part is revealed with dasharray. `posAt(pts, t, nw, nh)` sits between `==REPLAY-START==`/`==REPLAY-END==`. Under reduced motion only the scrubber shows.
 - **Data loading.** `flights-data.js` sets `window.FLIGHT_DATA`. That makes it work from `file://`, where `fetch` is blocked. Otherwise it fetches `flights.json`.
 - **No header, no file loading.** At the user's request the title, stats line and the "Load FlightRecorder.lua" loader were removed; the page starts with the continent, faction and zoom bar, and only shows the exported data. There's no drag-and-drop, no `parseLua` and no localStorage; at start-up it removes the old `flightmap.loaded.v1` key once. If the data can't load, the map note says so.
 - **Drawing.**
@@ -127,7 +131,8 @@ Each flight has these fields:
   - The mock is a reading of the client API, so in-game behavior is still confirmed on the user's next flight.
 - **JavaScript.** Deno is at `%LOCALAPPDATA%\Microsoft\WinGet\Packages\DenoLand.Deno_Microsoft.Winget.Source_8wekyb3d8bbwe\deno.exe`.
   - Extract the main inline `<script>` and run `deno check --no-config`.
-  - For logic, eval `flights-data.js` with `globalThis.window = globalThis` and call the pure functions (`normFlight`, `arrowSpots`).
+  - For logic, eval `flights-data.js` with `globalThis.window = globalThis`, cut out the marked blocks (NORMALIZE, ARROWS, SEARCH, REPLAY) and call the pure functions (`normFlight`, `arrowSpots`, `routeMatches`, `posAt`).
+  - **Headless screenshots of a scripted state:** copy the page to the scratch dir with `<base href="file:///E:/Projects/FlightRecorder/map/">` prepended, then append a `<script>` that fills the search boxes or clicks a row. `--disable-gpu` makes zoomed shots look blocky even when the page is fine, so shoot zoom checks without it (still headless).
 - **Python.** `%LOCALAPPDATA%\Programs\Python\Python310\python.exe`; the `py` launcher also works.
 - **Map alignment.** Draw a flight's cx/cy onto the jpg with Pillow, in the venv, and look at it with the Read tool.
 
