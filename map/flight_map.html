@@ -1,42 +1,37 @@
 <meta charset="utf-8">
 <title>Flight Routes of Azeroth</title>
-<meta name="claude:search" content="An interactive map of flight-path routes recorded in World of Warcraft, drawn over the Kalimdor and Eastern Kingdoms continent maps and colored by faction. Search routes by where they start and finish, zoom into the map art, and replay any recorded flight along its exact path.">
+<meta name="claude:search" content="An interactive full-window map of flight-path routes recorded in World of Warcraft, drawn over the Kalimdor and Eastern Kingdoms continent maps and colored by faction. Search routes by where they start and finish or by clicking a town, see totals for the flights shown, zoom into the map art, and replay any recorded flight along its exact path.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Design plan: a flight master's chart. Dark leather and stone panels with gold trim, in the spirit of the
-   game's own UI, so the parchment map art is the hero. The light theme is the same chart by day.
-   Fonts: Marcellus (a flared serif close to the game's lettering) for route names, headings, continent
-   buttons and the replay title; Alegreya Sans for other text; IBM Plex Mono for numbers.
-   Layout: map large on the left, search and flight list on the right; stacked under 900px. */
+/* Design plan: the map is the whole window, like a maps app crossed with a game HUD. Everything else floats
+   over it on semi-opaque dark panels with hairline borders, soft shadows and gold accents; route names keep
+   the game's flavor in Marcellus. Light flyers loop along every route. The light theme is the same by day.
+   Fonts: Marcellus for names, headings, tabs and figures; Alegreya Sans for other text; IBM Plex Mono for
+   numbers. Layout: tabs and faction chips top left, From/To search top center, flight drawer with totals on
+   the right, zoom bottom right, replay bottom left. Under 900px the drawer is a bottom sheet. */
 :root {
-  --bg: #ebe7df;
-  --bg-glow: #f7f3eb;
-  --panel: #f8f6f1;
-  --panel-2: #efe9dd;
-  --hover: #f3eee4;
-  --rule: #c9bfa9;
-  --rule-soft: #ddd4c3;
   --fg: #221c15;
-  --muted: #62574a;
+  --muted: #5e5346;
+  --panel: rgba(250, 247, 240, 0.92);
+  --panel-2: rgba(125, 91, 18, 0.09);
+  --hover: rgba(125, 91, 18, 0.08);
+  --line: rgba(70, 50, 20, 0.16);
+  --rule: rgba(70, 50, 20, 0.12);
+  --field: rgba(255, 255, 255, 0.75);
   --gold: #7d5b12;
   --gold-bright: #6a4c0b;
-  --focus: #0b63c5;
-  --trim: #b39150;
-  --frame: #b08a3e;
-  --frame-outer: rgba(70, 48, 14, 0.45);
   --gold-fill: #e2c06c;
   --gold-fill-hi: #f2dca2;
   --on-gold: #221c15;
-  --btn-hi: #fdfbf6;
-  --btn-lo: #efe9dd;
-  --input-bg: #fffdf9;
-  --sheen: rgba(255, 255, 255, 0.85);
+  --focus: #0b63c5;
   --warn: #9c4513;
-  --shadow: rgba(70, 48, 18, 0.30);
-  --shadow-sm: rgba(70, 48, 18, 0.16);
-  --map-bg: #d9d2bd;
-  --scrim: rgba(248, 246, 241, 0.95);
+  --shadow: 0 10px 30px rgba(60, 40, 10, 0.22), 0 1px 3px rgba(60, 40, 10, 0.14);
+  --map-1: #e6dfcf;
+  --map-2: #cec5b0;
+  --map-3: #b0a68c;
+  --vignette: rgba(60, 40, 10, 0.14);
+  --scrim: rgba(250, 247, 240, 0.95);
   /* map ink: the parchment art is the same in both themes, so these don't change */
   --halo: #f4ecd3;
   --label-ink: #2b2415;
@@ -49,155 +44,102 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #16120e;
-    --bg-glow: #271e14;
-    --panel: #211b15;
-    --panel-2: #2a221a;
-    --hover: #261f18;
-    --rule: #4a3b28;
-    --rule-soft: #362b1e;
     --fg: #efe6d2;
     --muted: #b3a68c;
+    --panel: rgba(22, 18, 14, 0.88);
+    --panel-2: rgba(255, 236, 200, 0.07);
+    --hover: rgba(255, 236, 200, 0.07);
+    --line: rgba(255, 236, 200, 0.13);
+    --rule: rgba(255, 236, 200, 0.08);
+    --field: rgba(0, 0, 0, 0.3);
     --gold: #d8b25a;
     --gold-bright: #f3d68b;
-    --focus: #ffd76a;
-    --trim: #7d6330;
-    --frame: #c9a24e;
-    --frame-outer: #070504;
     --gold-fill: #d1a94f;
     --gold-fill-hi: #ecd08a;
     --on-gold: #1a140d;
-    --btn-hi: #2f261c;
-    --btn-lo: #221c15;
-    --input-bg: #16120e;
-    --sheen: rgba(255, 232, 180, 0.08);
+    --focus: #ffd76a;
     --warn: #ef9b6a;
-    --shadow: rgba(0, 0, 0, 0.6);
-    --shadow-sm: rgba(0, 0, 0, 0.4);
-    --map-bg: #1d1711;
-    --scrim: rgba(33, 27, 21, 0.95);
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --map-1: #2e251a;
+    --map-2: #15110c;
+    --map-3: #080605;
+    --vignette: rgba(0, 0, 0, 0.42);
+    --scrim: rgba(22, 18, 14, 0.94);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #16120e;
-  --bg-glow: #271e14;
-  --panel: #211b15;
-  --panel-2: #2a221a;
-  --hover: #261f18;
-  --rule: #4a3b28;
-  --rule-soft: #362b1e;
   --fg: #efe6d2;
   --muted: #b3a68c;
+  --panel: rgba(22, 18, 14, 0.88);
+  --panel-2: rgba(255, 236, 200, 0.07);
+  --hover: rgba(255, 236, 200, 0.07);
+  --line: rgba(255, 236, 200, 0.13);
+  --rule: rgba(255, 236, 200, 0.08);
+  --field: rgba(0, 0, 0, 0.3);
   --gold: #d8b25a;
   --gold-bright: #f3d68b;
-  --focus: #ffd76a;
-  --trim: #7d6330;
-  --frame: #c9a24e;
-  --frame-outer: #070504;
   --gold-fill: #d1a94f;
   --gold-fill-hi: #ecd08a;
   --on-gold: #1a140d;
-  --btn-hi: #2f261c;
-  --btn-lo: #221c15;
-  --input-bg: #16120e;
-  --sheen: rgba(255, 232, 180, 0.08);
+  --focus: #ffd76a;
   --warn: #ef9b6a;
-  --shadow: rgba(0, 0, 0, 0.6);
-  --shadow-sm: rgba(0, 0, 0, 0.4);
-  --map-bg: #1d1711;
-  --scrim: rgba(33, 27, 21, 0.95);
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --map-1: #2e251a;
+  --map-2: #15110c;
+  --map-3: #080605;
+  --vignette: rgba(0, 0, 0, 0.42);
+  --scrim: rgba(22, 18, 14, 0.94);
   color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
+html, body { height: 100%; }
 body {
-  margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(120% 60% at 50% -8%, var(--bg-glow), transparent 70%) no-repeat, var(--bg);
-  color: var(--fg);
-  font-family: var(--font-ui);
-  font-size: 16px;
-  line-height: 1.4;
-  font-variant-numeric: lining-nums;
+  margin: 0; overflow: hidden; background: var(--map-2); color: var(--fg);
+  font-family: var(--font-ui); font-size: 16px; line-height: 1.4; font-variant-numeric: lining-nums;
 }
 button, input { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* the app is the window; the map fills it and the panels float over it */
 .app {
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 20px 32px;
-  max-width: 1500px;
-  margin-inline: auto;
+  position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden;
+  --gut-l: max(16px, env(safe-area-inset-left, 0px));
+  --gut-r: max(16px, env(safe-area-inset-right, 0px));
+  --gut-t: max(16px, env(safe-area-inset-top, 0px));
+  --gut-b: max(16px, env(safe-area-inset-bottom, 0px));
+  --drawer-space: 406px; --inset-top: 84px; --inset-right: 412px; --inset-bottom: 0px; --safe-cx: 50%;
 }
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; min-width: 44px; padding-inline: 14px;
-  background: linear-gradient(var(--btn-hi), var(--btn-lo));
-  border: 1px solid var(--trim); border-radius: 4px;
-  box-shadow: inset 0 1px 0 var(--sheen), 0 1px 2px var(--shadow-sm);
-  cursor: pointer; white-space: nowrap;
-}
-.btn:hover { border-color: var(--gold); color: var(--gold-bright); }
-.btn svg { flex: none; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); color: var(--fg); }
+.count { font-family: var(--font-num); font-size: 12px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: stretch; }
-.mapcol { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
-
-/* continent switch: a gold-trimmed segmented control; the pressed one is filled gold */
-.seg { display: inline-flex; border-radius: 5px; box-shadow: 0 1px 3px var(--shadow-sm); }
-.seg .btn { border-radius: 0; margin-left: -1px; box-shadow: inset 0 1px 0 var(--sheen); font-family: var(--font-display); font-size: 16px; }
-.seg .btn:first-child { border-radius: 5px 0 0 5px; margin-left: 0; }
-.seg .btn:last-child { border-radius: 0 5px 5px 0; }
-.seg .btn[aria-pressed="true"], .chip[aria-pressed="true"] {
-  background: linear-gradient(var(--gold-fill-hi), var(--gold-fill)); border-color: var(--gold); color: var(--on-gold);
-  position: relative; z-index: 1;
-}
-.seg .btn:focus-visible { position: relative; z-index: 2; }
-.count { font-family: var(--font-num); font-size: 12px; opacity: 0.85; font-variant-numeric: tabular-nums; }
-.zoom { display: inline-flex; gap: 6px; margin-left: auto; }
-.zoom .btn { padding-inline: 10px; }
-.zoom .pm { font-size: 20px; line-height: 1; }
-.legend { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.chip {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px 14px;
-  background: linear-gradient(var(--btn-hi), var(--btn-lo)); border: 1px solid var(--trim); border-radius: 22px;
-  box-shadow: inset 0 1px 0 var(--sheen), 0 1px 2px var(--shadow-sm); cursor: pointer;
-}
-.chip:hover { border-color: var(--gold); }
-.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
-.chip[aria-pressed="false"] .sw { opacity: 0.45; }
-.sw { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(255, 246, 220, 0.75); }
-
-/* the map: a gold-trimmed frame with a vignette over the art */
+/* ---------- map ---------- */
 .view {
-  position: relative; overflow: hidden; width: 100%; isolation: isolate;
-  aspect-ratio: 1002 / 668; max-height: 82vh;
-  background: var(--map-bg);
-  border: 2px solid var(--frame); border-radius: 6px;
-  box-shadow: 0 0 0 1px var(--frame-outer), 0 16px 36px -12px var(--shadow), 0 2px 6px var(--shadow-sm);
+  position: absolute; inset: 0; overflow: hidden; isolation: isolate;
+  background: radial-gradient(ellipse 85% 95% at 42% 50%, var(--map-1), var(--map-2) 62%, var(--map-3));
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
 }
-.view::after {
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 4px;
-  background: radial-gradient(ellipse at center, transparent 58%, rgba(28, 16, 4, 0.30) 100%);
-  box-shadow: inset 0 0 0 1px rgba(16, 10, 3, 0.85), inset 0 0 38px rgba(16, 10, 3, 0.38);
-}
+.view:focus-visible { outline-offset: -4px; }
+.view::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 58%, var(--vignette) 100%); }
 .view.grabbing { cursor: grabbing; }
 .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .tiles { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .tiles img { position: absolute; width: auto; height: auto; max-width: none; }
 .stage > img { display: block; width: 100%; height: 100%; max-width: none; pointer-events: none; -webkit-user-drag: none; }
 .stage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.flyers { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .mapnote {
-  position: absolute; z-index: 2; left: 12px; top: 12px; right: 12px; margin: 0; width: fit-content; max-width: calc(100% - 24px);
-  padding: 8px 12px; background: var(--scrim); color: var(--fg); border: 1px solid var(--trim); border-radius: 4px;
-  box-shadow: 0 4px 14px var(--shadow); pointer-events: none; font-size: 15px;
+  position: absolute; z-index: 3; top: calc(var(--inset-top) + 12px); left: var(--safe-cx); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 8px 14px;
+  background: var(--scrim); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+  pointer-events: none; font-size: 15px;
 }
+.route-glow { fill: none; stroke-width: calc(9px * var(--k, 1)); stroke-opacity: 0.22; stroke-linecap: round; stroke-linejoin: round; }
 .route-halo { fill: none; stroke: var(--halo); stroke-width: calc(5.5px * var(--k, 1)); stroke-opacity: 0.7; stroke-linecap: round; stroke-linejoin: round; }
 .route-line { fill: none; stroke-width: calc(3px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
 .route-core { display: none; fill: none; stroke: #fff; stroke-opacity: 0.8; stroke-width: calc(1px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
@@ -205,6 +147,7 @@ button, input { font: inherit; color: inherit; }
 .route.dim { opacity: 0.14; }
 .route.on .route-line { stroke-width: calc(4.5px * var(--k, 1)); }
 .route.on .route-halo { stroke-width: calc(7.5px * var(--k, 1)); stroke-opacity: 0.9; }
+.route.on .route-glow { stroke-width: calc(12px * var(--k, 1)); stroke-opacity: 0.3; }
 .route.on .route-core { display: inline; }
 .route.on .route-line { stroke-dasharray: calc(12px * var(--k, 1)) calc(8px * var(--k, 1)); stroke-linecap: butt; animation: flow 0.9s linear infinite; }
 @keyframes flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: calc(-20px * var(--k, 1)); } }
@@ -212,6 +155,10 @@ button, input { font: inherit; color: inherit; }
 .mk.dim { opacity: 0.2; }
 .lbl { font-family: var(--font-ui); font-size: 13px; font-weight: 700; fill: var(--label-ink); stroke: var(--halo); stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
 .lbl.dim { opacity: 0.25; }
+/* towns: label and marker are clickable to search */
+.town-hit { fill: transparent; stroke: none; pointer-events: all; cursor: pointer; }
+.town:hover .town-bg { fill: rgba(243, 214, 139, 0.95); stroke: rgba(58, 39, 8, 0.6); stroke-width: 1; }
+.town:hover .lbl { fill: #1e1404; opacity: 1; }
 /* replay: the flown part in bright gold over a dark casing, and the flying marker on top */
 .trail-casing { fill: none; stroke: var(--trail-ink); stroke-opacity: 0.85; stroke-width: calc(7px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
 .trail { fill: none; stroke: var(--trail); stroke-width: calc(4px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
@@ -221,69 +168,144 @@ button, input { font: inherit; color: inherit; }
 
 /* hover tooltip on the map */
 .tip {
-  position: absolute; z-index: 3; left: 0; top: 0; pointer-events: none; max-width: 280px;
-  padding: 6px 10px 7px; background: var(--panel); color: var(--fg);
-  border: 1px solid var(--gold); border-radius: 4px; box-shadow: 0 4px 14px var(--shadow);
+  position: absolute; z-index: 4; left: 0; top: 0; pointer-events: none; max-width: 300px;
+  padding: 7px 11px 8px; background: var(--scrim); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
 }
 .tip-name { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 15px; white-space: nowrap; }
 .tip-nums { font-family: var(--font-num); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tip.town-tip .tip-nums { font-family: var(--font-ui); font-size: 13px; }
 
-/* replay card */
-.replay {
-  position: absolute; z-index: 3; left: 12px; bottom: 12px; width: min(400px, calc(100% - 24px));
-  display: flex; flex-direction: column; gap: 2px; padding: 7px 8px 6px 12px;
-  background: var(--panel); color: var(--fg); border: 1px solid var(--gold); border-radius: 5px;
-  box-shadow: inset 0 1px 0 var(--sheen), 0 6px 20px var(--shadow); cursor: default;
+/* ---------- top bar: tabs and chips, search ---------- */
+.topbar {
+  position: absolute; z-index: 6; top: var(--gut-t); left: var(--gut-l); right: calc(var(--gut-r) + var(--drawer-space));
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; pointer-events: none;
+  container-type: inline-size; container-name: top;
 }
-.rp-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-right: 4px; }
+.topbar > * { pointer-events: auto; }
+.hudbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; max-width: 100%; }
+.seg, .legend { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.sep { width: 1px; align-self: stretch; margin: 8px 4px; background: var(--line); }
+.tab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 14px;
+  border: 0; border-radius: 9px; background: transparent; cursor: pointer; white-space: nowrap;
+  font-family: var(--font-display); font-size: 16px;
+}
+.tab:hover { background: var(--hover); }
+.tab[aria-pressed="true"] {
+  background: linear-gradient(var(--gold-fill-hi), var(--gold-fill)); color: var(--on-gold);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px 14px;
+  border: 1px solid transparent; border-radius: 22px; background: transparent; cursor: pointer; white-space: nowrap;
+}
+.chip:hover { background: var(--hover); }
+.chip[aria-pressed="true"] { background: var(--panel-2); border-color: var(--line); }
+.chip[aria-pressed="true"] .sw { box-shadow: 0 0 0 2px rgba(255, 246, 220, 0.25), 0 0 9px 1px var(--c); }
+.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+.chip[aria-pressed="false"] .sw { opacity: 0.4; }
+
+.search {
+  flex: 1 1 340px; max-width: 520px; margin-inline: auto;
+  display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 26px;
+}
+@container top (max-width: 900px) { .search { margin-inline: 0; } }
+.sfld {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; height: 44px; padding-left: 14px;
+  border-radius: 22px; cursor: text;
+}
+.sfld:hover { background: var(--hover); }
+.sfld:focus-within { background: var(--field); box-shadow: inset 0 0 0 2px var(--focus); }
+.sfld > span { font-size: 13px; font-weight: 500; color: var(--muted); }
+.sfld input {
+  flex: 1; min-width: 0; width: 100%; height: 44px; padding: 0 10px 0 6px; font-size: 16px;
+  border: 0; background: transparent; outline: none;
+}
+.sfld input::placeholder { color: var(--muted); opacity: 1; }
+.sfld input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.sfld.flash { animation: flash 0.9s ease-out; }
+@keyframes flash {
+  0% { background: rgba(243, 214, 139, 0.6); box-shadow: inset 0 0 0 2px var(--gold); }
+  100% { background: transparent; box-shadow: inset 0 0 0 2px transparent; }
+}
+.round {
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.round:hover { background: var(--hover); color: var(--gold-bright); }
+
+/* ---------- zoom stack ---------- */
+.zoomstack {
+  position: absolute; z-index: 6; display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  right: max(var(--gut-r), calc(var(--inset-right) + 12px)); bottom: max(var(--gut-b), calc(var(--inset-bottom) + 12px));
+}
+.zbtn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.zbtn:hover { background: var(--hover); color: var(--gold-bright); }
+.zbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- replay card ---------- */
+.replay {
+  position: absolute; z-index: 6; left: var(--gut-l); bottom: max(var(--gut-b), calc(var(--inset-bottom) + 12px));
+  width: min(400px, calc(100% - var(--gut-l) - var(--gut-r) - 64px));
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 6px 14px; border-color: rgba(216, 178, 90, 0.55);
+}
+.rp-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-right: 6px; }
 .rp-title { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-time { font-family: var(--font-num); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rp-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rp-row input[type="range"] { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--gold); cursor: pointer; }
-.rp-btn { width: 44px; padding: 0; }
+.rp-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--panel-2); cursor: pointer; }
+.rp-btn:hover { border-color: var(--gold); color: var(--gold-bright); }
 .rp-btn svg { width: 16px; height: 16px; fill: currentColor; }
 .rp-btn .i-pause, .rp-btn.playing .i-play { display: none; }
 .rp-btn.playing .i-pause { display: block; }
-.rp-speed { width: auto; min-width: 56px; padding-inline: 8px; font-family: var(--font-num); font-size: 14px; }
+.rp-speed { width: auto; min-width: 58px; padding-inline: 10px; border-radius: 22px; font-family: var(--font-num); font-size: 14px; }
 
-.key { margin: 0; color: var(--muted); font-size: 14px; }
-
-/* right column: search on top, flight list below; as tall as the map column */
-.listcol { min-width: 0; position: relative; min-height: 560px; }
-.listpanel {
-  position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
-  background: var(--panel); border: 1px solid var(--trim); border-radius: 6px;
-  box-shadow: 0 0 0 1px var(--frame-outer), 0 16px 36px -14px var(--shadow);
+/* ---------- drawer: totals and the flight list ---------- */
+.drawer {
+  position: absolute; z-index: 7; top: var(--gut-t); right: var(--gut-r); bottom: var(--gut-b); width: 380px;
+  display: flex; flex-direction: column; overflow: hidden;
 }
-.find { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 4px; background: linear-gradient(var(--panel-2), var(--panel)); border-bottom: 1px solid var(--rule); }
-.find h2, .listhead {
-  margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 18px; line-height: 1.25; color: var(--gold);
+@media (min-width: 901px) { .drawer:not(.closed) { animation: drawer-in 0.22s ease-out; } } /* the small-screen sheet slides instead */
+@keyframes drawer-in { from { opacity: 0; transform: translateX(14px); } }
+.drawer.closed { bottom: auto; width: auto; }
+.drawer.closed .dbody { display: none; }
+.dhead {
+  display: flex; align-items: center; gap: 10px; flex: none; min-height: 52px; padding: 4px 12px 4px 16px;
+  border: 0; background: transparent; cursor: pointer; text-align: left; white-space: nowrap;
 }
-.find-grid { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 6px; align-items: end; }
-.fld { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fld > span { font-size: 14px; font-weight: 500; color: var(--muted); }
-.fld input {
-  width: 100%; min-width: 0; height: 44px; padding: 0 8px 0 10px; font-size: 16px;
-  background: var(--input-bg); border: 1px solid var(--trim); border-radius: 4px; box-shadow: inset 0 1px 3px var(--shadow-sm);
+.drawer:not(.closed) .dhead { width: 100%; }
+.dhead:hover { background: var(--hover); }
+.dhead:focus-visible { outline-offset: -3px; }
+.dh-title { font-family: var(--font-display); font-size: 18px; color: var(--gold); }
+.dh-peek { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); }
+.dh-chev { flex: none; width: 20px; height: 20px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+.drawer.closed .dh-chev { transform: rotate(180deg); }
+.dbody { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 14px 16px 10px; }
+.stat { display: flex; flex-direction: column; min-width: 0; }
+.stat-k { font-size: 13px; color: var(--muted); }
+.stat-v { font-family: var(--font-display); font-size: 26px; line-height: 1.15; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-v small { font-family: var(--font-ui); font-size: 14px; color: var(--muted); margin-left: 5px; }
+.longest {
+  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; min-height: 44px;
+  margin: 0 -10px; padding: 7px 10px 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer;
 }
-.fld input:hover { border-color: var(--gold); }
-.fld input::placeholder { color: var(--muted); opacity: 1; }
-.swap { padding: 0; }
-.find-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-bottom: 4px; }
-.result { margin: 0; font-size: 15px; color: var(--muted); min-width: 0; }
-.listhead {
-  padding: 10px 14px 9px;
-  background: linear-gradient(90deg, var(--gold), transparent 75%) left bottom / 100% 1px no-repeat;
-}
-.list { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.list li { min-width: 0; border-bottom: 1px solid var(--rule-soft); }
+.longest:hover:not(:disabled) { background: var(--hover); }
+.longest:disabled { cursor: default; }
+.lg-name { font-family: var(--font-display); font-size: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-nums { font-family: var(--font-num); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.listhead { margin: 0; padding: 9px 16px 7px; font-family: var(--font-display); font-weight: 400; font-size: 15px; color: var(--muted); border-top: 1px solid var(--rule); }
+.list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0; }
+.list li { min-width: 0; border-top: 1px solid var(--rule); }
 .row {
-  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px 10px 12px; text-align: left;
-  background: transparent; border: 0; border-left: 4px solid var(--fc, var(--rule)); cursor: pointer; min-width: 0;
+  display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 14px 10px 13px; text-align: left;
+  background: transparent; border: 0; border-left: 3px solid var(--fc, var(--line)); cursor: pointer; min-width: 0;
 }
 .row:hover { background: var(--hover); }
 .row:focus-visible { outline-offset: -3px; }
-.row.pinned { background: var(--panel-2); border-left-color: var(--gold); box-shadow: inset 0 1px 0 var(--sheen); }
+.row.pinned { background: var(--panel-2); border-left-color: var(--gold); }
 .route-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-family: var(--font-display); font-size: 17px; font-weight: 400; min-width: 0; overflow-wrap: anywhere; }
 .row.pinned .route-name { color: var(--gold-bright); }
 .via { font-size: 14px; color: var(--muted); }
@@ -292,19 +314,44 @@ button, input { font: inherit; color: inherit; }
 .nums { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 0 18px; font-family: var(--font-num); font-size: 13px; font-variant-numeric: tabular-nums; }
 .nums span { white-space: nowrap; }
 .nums small { color: var(--muted); font-size: 11px; }
-.tag { font-family: var(--font-ui); font-size: 13px; line-height: 1.3; padding: 0 6px; border: 1px solid var(--warn); color: var(--warn); border-radius: 3px; }
-.empty { padding: 14px 14px; color: var(--muted); }
+.tag { font-family: var(--font-ui); font-size: 13px; line-height: 1.3; padding: 0 6px; border: 1px solid var(--warn); color: var(--warn); border-radius: 4px; }
+.empty { padding: 14px 16px; color: var(--muted); }
+.key { margin: 0; padding: 9px 16px 11px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.5; color: var(--muted); }
+.kg { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
+.kg svg { width: 11px; height: 11px; fill: var(--gold); }
+.kg-arrow { display: none; } /* arrows are drawn only under reduced motion, when there are no flyers */
+@media (prefers-reduced-motion: reduce) { .kg-arrow { display: inline-flex; } }
 
+/* ---------- small screens: search on top, the drawer becomes a bottom sheet ---------- */
 @media (max-width: 900px) {
-  .layout { grid-template-columns: minmax(0, 1fr); }
-  .listcol { position: static; min-height: 0; }
-  .listpanel { position: static; }
+  .topbar { right: var(--gut-r); flex-direction: column; align-items: stretch; gap: 8px; }
+  .search { order: -1; flex: none; width: 100%; max-width: none; margin: 0; }
+  .hudbar { align-self: flex-start; }
+  .sep { display: none; }
+  .drawer, .drawer.closed {
+    top: auto; left: var(--gut-l); right: var(--gut-r); bottom: var(--gut-b); width: auto; height: 62%;
+    border-radius: 14px; transition: transform 0.28s ease; animation: none;
+  }
+  .drawer.closed { transform: translateY(calc(100% - var(--peek, 52px))); }
+  .drawer.instant, .drawer.instant .dh-chev { transition: none; }
+  .drawer.closed .dbody { display: flex; }
+  .drawer.closed .dh-peek { display: inline; }
+  .drawer .dhead { width: 100%; }
+  .dh-chev { transform: rotate(90deg); }
+  .drawer.closed .dh-chev { transform: rotate(-90deg); }
+  .dbody { overflow-y: auto; overscroll-behavior: contain; }
   .list { flex: none; overflow: visible; }
-  .zoom { margin-left: 0; }
+  /* the open sheet leaves little map; the zoom stack and replay card would sit on the top bar */
+  .app.drawer-open .zoomstack, .app.drawer-open .replay { visibility: hidden; }
 }
 @media (max-width: 560px) {
-  .replay { left: 8px; bottom: 8px; width: calc(100% - 16px); padding: 4px 6px 3px 10px; gap: 0; }
+  .replay { padding: 5px 6px 4px 12px; gap: 0; }
   .rp-title { font-size: 15px; }
+  .tab { padding-inline: 12px; }
+  /* label above the value, so a full place name fits */
+  .sfld { flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding-left: 16px; }
+  .sfld > span { font-size: 11px; line-height: 1.1; }
+  .sfld input { flex: none; height: 22px; padding: 0 8px 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 </style>
@@ -312,71 +359,92 @@ button, input { font: inherit; color: inherit; }
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400&family=Marcellus&display=swap">
 
-<div class="app">
+<div class="app" id="app">
   <h1 class="vh">Flight Routes of Azeroth</h1>
 
-  <div class="layout">
-    <section class="mapcol" aria-label="Route map">
-      <div class="bar">
-        <div class="seg" role="group" aria-label="Continent">
-          <button type="button" class="btn" id="contKalimdor" aria-pressed="false">Kalimdor <span class="count" id="countKalimdor">0</span></button>
-          <button type="button" class="btn" id="contEK" aria-pressed="false">Eastern Kingdoms <span class="count" id="countEK">0</span></button>
-        </div>
-        <div class="legend" id="legend" role="group" aria-label="Factions"></div>
-        <div class="zoom" role="group" aria-label="Zoom">
-          <button type="button" class="btn" id="zoomIn" aria-label="Zoom in"><span class="pm">+</span></button>
-          <button type="button" class="btn" id="zoomOut" aria-label="Zoom out"><span class="pm">&minus;</span></button>
-          <button type="button" class="btn" id="zoomReset">Reset view</button>
-        </div>
+  <div class="topbar" id="topbar">
+    <div class="hudbar panel">
+      <div class="seg" role="group" aria-label="Continent">
+        <button type="button" class="tab" id="contKalimdor" aria-pressed="false">Kalimdor <span class="count" id="countKalimdor">0</span></button>
+        <button type="button" class="tab" id="contEK" aria-pressed="false">Eastern Kingdoms <span class="count" id="countEK">0</span></button>
       </div>
-      <div class="view" id="view" tabindex="0" role="application" aria-label="Map. Drag to pan, scroll or use plus and minus to zoom. Click a route to pin it.">
-        <div class="stage" id="stage" hidden>
-          <img id="mapImg" alt="" draggable="false">
-          <div class="tiles" id="tiles"></div>
-          <svg id="overlay" aria-hidden="true"></svg>
-        </div>
-        <p class="mapnote" id="mapNote" hidden></p>
-        <div class="tip" id="tip" aria-hidden="true" hidden>
-          <div class="tip-name"><span class="sw" id="tipSw"></span><span id="tipName"></span></div>
-          <div class="tip-nums" id="tipNums"></div>
-        </div>
-        <div class="replay" id="replay" role="group" aria-label="Replay the pinned flight" hidden>
-          <div class="rp-head"><span class="rp-title" id="replayTitle"></span><span class="rp-time" id="replayTime">0:00 / 0:00</span></div>
-          <div class="rp-row">
-            <button type="button" class="btn rp-btn" id="replayPlay" aria-label="Play replay">
-              <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.2v11.6l9.2-5.8z"/></svg>
-              <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.4" y="2.4" width="3.3" height="11.2" rx="0.7"/><rect x="9.3" y="2.4" width="3.3" height="11.2" rx="0.7"/></svg>
-            </button>
-            <input type="range" id="replayScrub" min="0" max="1000" step="1" value="0" aria-label="Replay position">
-            <button type="button" class="btn rp-btn rp-speed" id="replaySpeed">&times;30</button>
-          </div>
-        </div>
-      </div>
-      <p class="key">Circle: takeoff. Diamond: landing. Arrows point the way you flew. Hover a route for details, click it to pin it and replay the flight.</p>
-    </section>
-
-    <aside class="listcol" aria-label="Flights">
-      <div class="listpanel">
-        <form class="find" id="findForm" role="search" aria-labelledby="findHead" autocomplete="off">
-          <h2 id="findHead">Find a route</h2>
-          <div class="find-grid">
-            <label class="fld"><span>From</span><input type="search" id="searchFrom" list="placeNames" placeholder="Any place" autocomplete="off" spellcheck="false"></label>
-            <button type="button" class="btn swap" id="searchSwap" aria-label="Swap From and To" title="Swap From and To">
-              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13M12.5 3.5 16 7l-3.5 3.5M17 13H4M7.5 9.5 4 13l3.5 3.5"/></svg>
-            </button>
-            <label class="fld"><span>To</span><input type="search" id="searchTo" list="placeNames" placeholder="Any place" autocomplete="off" spellcheck="false"></label>
-          </div>
-          <datalist id="placeNames"></datalist>
-          <div class="find-foot">
-            <p class="result" id="searchResult" role="status"></p>
-            <button type="button" class="btn" id="searchClear" hidden>Clear</button>
-          </div>
-        </form>
-        <h2 class="listhead">Flights, newest first</h2>
-        <ul class="list" id="list"></ul>
-      </div>
-    </aside>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="legend" id="legend" role="group" aria-label="Factions"></div>
+    </div>
+    <form class="search panel" id="findForm" role="search" aria-label="Find a route" autocomplete="off">
+      <label class="sfld" id="fldFrom"><span>From</span><input type="search" id="searchFrom" list="placeNames" placeholder="Any place" autocomplete="off" spellcheck="false"></label>
+      <button type="button" class="round" id="searchSwap" aria-label="Swap From and To" title="Swap From and To">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13M12.5 3.5 16 7l-3.5 3.5M17 13H4M7.5 9.5 4 13l3.5 3.5"/></svg>
+      </button>
+      <label class="sfld" id="fldTo"><span>To</span><input type="search" id="searchTo" list="placeNames" placeholder="Any place" autocomplete="off" spellcheck="false"></label>
+      <button type="button" class="round" id="searchClear" aria-label="Clear search" title="Clear search" hidden>
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+      </button>
+      <datalist id="placeNames"></datalist>
+    </form>
+    <p class="vh" id="searchResult" role="status"></p>
   </div>
+
+  <div class="view" id="view" tabindex="0" role="application" aria-label="Map. Drag to pan, scroll or use plus and minus to zoom. Click a route to pin it, or a town to search from it.">
+    <div class="stage" id="stage" hidden>
+      <img id="mapImg" alt="" draggable="false">
+      <div class="tiles" id="tiles"></div>
+      <svg id="overlay" aria-hidden="true"></svg>
+    </div>
+    <canvas class="flyers" id="flyers" aria-hidden="true" data-running="0"></canvas>
+    <p class="mapnote" id="mapNote" hidden></p>
+    <div class="tip" id="tip" aria-hidden="true" hidden>
+      <div class="tip-name"><span class="sw" id="tipSw"></span><span id="tipName"></span></div>
+      <div class="tip-nums" id="tipNums"></div>
+    </div>
+  </div>
+
+  <div class="zoomstack panel" role="group" aria-label="Zoom">
+    <button type="button" class="zbtn" id="zoomIn" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+    <button type="button" class="zbtn" id="zoomOut" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+    <button type="button" class="zbtn" id="zoomReset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg></button>
+  </div>
+
+  <div class="replay panel" id="replay" role="group" aria-label="Replay the pinned flight" hidden>
+    <div class="rp-head"><span class="rp-title" id="replayTitle"></span><span class="rp-time" id="replayTime">0:00 / 0:00</span></div>
+    <div class="rp-row">
+      <button type="button" class="rp-btn" id="replayPlay" aria-label="Play replay">
+        <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.2v11.6l9.2-5.8z"/></svg>
+        <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.4" y="2.4" width="3.3" height="11.2" rx="0.7"/><rect x="9.3" y="2.4" width="3.3" height="11.2" rx="0.7"/></svg>
+      </button>
+      <input type="range" id="replayScrub" min="0" max="1000" step="1" value="0" aria-label="Replay position">
+      <button type="button" class="rp-btn rp-speed" id="replaySpeed">&times;30</button>
+    </div>
+  </div>
+
+  <aside class="drawer panel" id="drawer" aria-label="Flights">
+    <button type="button" class="dhead" id="drawerToggle" aria-expanded="true" aria-controls="drawerBody">
+      <span class="dh-title" id="drawerTitle">Flights</span>
+      <span class="dh-peek" id="peekStats"></span>
+      <svg class="dh-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4.5 13.5 10 8 15.5"/></svg>
+    </button>
+    <div class="dbody" id="drawerBody">
+      <section class="stats" aria-label="Totals for the flights shown">
+        <div class="stat"><span class="stat-k">Flights</span><span class="stat-v" id="stCount">0</span></div>
+        <div class="stat"><span class="stat-k">Distance</span><span class="stat-v" id="stDist">0</span></div>
+        <div class="stat"><span class="stat-k">Time in the air</span><span class="stat-v" id="stTime">0m</span></div>
+        <div class="stat"><span class="stat-k">Places</span><span class="stat-v" id="stPlaces">0</span></div>
+        <button type="button" class="longest" id="stLongest" disabled>
+          <span class="stat-k">Longest flight</span>
+          <span class="lg-name" id="lgName">—</span>
+          <span class="lg-nums" id="lgNums"></span>
+        </button>
+      </section>
+      <h2 class="listhead">Flights, newest first</h2>
+      <ul class="list" id="list"></ul>
+      <p class="key">
+        <span class="kg"><svg viewBox="-6 -6 12 12" aria-hidden="true"><circle r="4.6"/></svg>takeoff</span>
+        <span class="kg"><svg viewBox="-7 -7 14 14" aria-hidden="true"><polygon points="0,-6.2 6.2,0 0,6.2 -6.2,0"/></svg>landing</span>
+        <span class="kg kg-arrow"><svg viewBox="-6 -6 12 12" aria-hidden="true"><polygon points="5.5,0 -4.5,-4.4 -4.5,4.4"/></svg>the way you flew</span><br>
+        Hover a route for details; click it to pin it and replay the flight. Click a town to search from it.
+      </p>
+    </div>
+  </aside>
 </div>
 
 <script src="flights-data.js"></script>
@@ -529,6 +597,24 @@ function posAt(pts, t, nw, nh) {
 }
 // ==REPLAY-END==
 
+// ==STATS-START==
+// Totals for a list of normalized flights: how many, yards flown, seconds in the air, distinct stop names
+// (full names, every stop on the way included) and the longest flight by distance (null for an empty list).
+function statsOf(flights) {
+  let distance = 0, duration = 0, longest = null;
+  const places = new Set();
+  for (const f of flights) {
+    const d = typeof f.distance === 'number' && isFinite(f.distance) ? f.distance : 0;
+    distance += d;
+    duration += typeof f.duration === 'number' && isFinite(f.duration) ? f.duration : 0;
+    if (!longest || d > longest.distance) longest = f;
+    for (const name of [f.from, f.to]) if (name) places.add(name);
+    for (const h of f.hops || []) { if (h.from) places.add(h.from); if (h.to) places.add(h.to); }
+  }
+  return { count: flights.length, distance: distance, duration: duration, places: places.size, longest: longest };
+}
+// ==STATS-END==
+
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -537,15 +623,18 @@ function posAt(pts, t, nw, nh) {
     1414: { name: 'Kalimdor', img: 'maps/kalimdor.jpg', tiles: 'kalimdor', btn: 'contKalimdor', count: 'countKalimdor' },
     1415: { name: 'Eastern Kingdoms', img: 'maps/eastern_kingdoms.jpg', tiles: 'eastern_kingdoms', btn: 'contEK', count: 'countEK' }
   };
-  // one fixed color per faction
+  // one fixed color per faction, and a light tint of it for the flyers
   const FACTIONS = ['Alliance', 'Horde', 'Other'];
   const FACTION_COLOR = { Alliance: '#1b55a0', Horde: '#b3231a', Other: '#3a6a2c' };
+  const FACTION_TINT = { Alliance: '#aecbff', Horde: '#ffb0a2', Other: '#bfe6a8' };
   const groupOf = (f) => (f.faction === 'Alliance' || f.faction === 'Horde' ? f.faction : 'Other');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const narrow = window.matchMedia('(max-width: 900px)');
   const SPEEDS = [10, 30, 100];
 
+  const app = $('app'), topbar = $('topbar'), drawer = $('drawer'), dhead = $('drawerToggle'), dbody = $('drawerBody');
   const view = $('view'), stage = $('stage'), img = $('mapImg'), tilesEl = $('tiles'), svg = $('overlay');
+  const canvas = $('flyers'), ctx = canvas.getContext('2d');
   const tip = $('tip'), card = $('replay'), scrub = $('replayScrub'), playBtn = $('replayPlay'), speedBtn = $('replaySpeed');
   const inFrom = $('searchFrom'), inTo = $('searchTo');
   const state = {
@@ -553,6 +642,12 @@ function posAt(pts, t, nw, nh) {
     cont: 1414, hidden: new Set(), pinned: null, hover: null,
     qFrom: '', qTo: '', match: null, // match: Map of flight id -> {i, j} while a search is active, else null
     imgError: false, pendingFit: null, // pendingFit: flight ids to fit once the map image is in
+    drawerOpen: true,
+    // safe: the part of the view not covered by the top bar and the open drawer or sheet; fits go there
+    safe: { x: 0, y: 0, w: 1, h: 1 },
+    // routeBox: the drawn routes' bounds in 0-1 map units (null when none); the reset view fits it.
+    // atFit: the view is at that reset view.
+    routeBox: null,
     nw: 1002, nh: 668, vw: 0, vh: 0, tx: 0, ty: 0, s: 1, minS: 0.1, maxS: 4, atFit: true
   };
   let routeEls = new Map(), markerEls = [], labelEls = [], gRoutes = null, gTrail = null, gFlyer = null, scaled = [];
@@ -564,6 +659,7 @@ function posAt(pts, t, nw, nh) {
   const short = (name) => String(name).split(',')[0].trim();
   const fmtInt = (v) => Math.round(v).toLocaleString('en-US');
   const fmtDur = (sec) => { const t = Math.round(sec); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  const fmtHours = (sec) => { const m = Math.round(sec / 60); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; };
   const fmtDate = (ts) => new Date(ts * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   const searchActive = () => state.match !== null;
   const matches = (f) => state.match === null || state.match.has(f.id);
@@ -638,8 +734,33 @@ function posAt(pts, t, nw, nh) {
     if (stage.hidden) state.pendingFit = ids;
     else fitRoutes(ids, true);
   }
+  // A click on a town: fill From, then To, then start over from that town.
+  function townClick(town) {
+    const from = inFrom.value, to = inTo.value;
+    let changed = inFrom;
+    if (!normQuery(from)) inFrom.value = town;
+    else if (!normQuery(to) && normQuery(town) !== normQuery(from)) { inTo.value = town; changed = inTo; }
+    else { inFrom.value = town; inTo.value = ''; }
+    applySearch();
+    fitSearch(true);
+    flashField(changed === inFrom ? $('fldFrom') : $('fldTo'));
+  }
+  function townAction(town) {
+    if (!normQuery(inFrom.value)) return 'from';
+    if (!normQuery(inTo.value) && normQuery(town) !== normQuery(inFrom.value)) return 'to';
+    return 'from';
+  }
+  const flashTimers = new WeakMap();
+  function flashField(fld) {
+    if (reduceMotion.matches) return;
+    clearTimeout(flashTimers.get(fld)); // an earlier flash must not cut this one short
+    fld.classList.remove('flash');
+    void fld.offsetWidth; // restart the animation
+    fld.classList.add('flash');
+    flashTimers.set(fld, setTimeout(() => fld.classList.remove('flash'), 950));
+  }
 
-  // ---------- render: legend, list, counts ----------
+  // ---------- render: legend, list, counts, totals ----------
   function renderLegend() {
     const box = $('legend');
     box.textContent = '';
@@ -654,6 +775,7 @@ function posAt(pts, t, nw, nh) {
       b.title = (state.hidden.has(name) ? 'Show' : 'Hide') + ' ' + name + ' routes';
       const sw = el('span', 'sw');
       sw.style.background = FACTION_COLOR[name];
+      sw.style.setProperty('--c', FACTION_COLOR[name]);
       b.append(sw, el('span', '', name), el('span', 'count', String(count)));
       b.addEventListener('click', () => {
         if (state.hidden.has(name)) state.hidden.delete(name); else state.hidden.add(name);
@@ -694,11 +816,38 @@ function posAt(pts, t, nw, nh) {
     else r.textContent = n + ' of ' + total + ' flights';
     $('searchClear').hidden = !(inFrom.value || inTo.value);
   }
+  // Totals for the same set as the list (faction toggles and search, both continents).
+  function renderStats(list) {
+    const st = statsOf(list);
+    $('stCount').textContent = fmtInt(st.count);
+    const dist = $('stDist');
+    dist.textContent = fmtInt(st.distance);
+    dist.append(el('small', '', 'yd'));
+    $('stTime').textContent = fmtHours(st.duration);
+    $('stPlaces').textContent = fmtInt(st.places);
+    const lb = $('stLongest');
+    if (st.longest) {
+      const f = st.longest;
+      lb.disabled = false;
+      lb.dataset.id = String(f.id);
+      $('lgName').textContent = short(f.from) + ' → ' + short(f.to);
+      $('lgNums').textContent = fmtInt(f.distance) + ' yd · ' + fmtDur(f.duration);
+    } else {
+      lb.disabled = true;
+      delete lb.dataset.id;
+      $('lgName').textContent = '—';
+      $('lgNums').textContent = '';
+    }
+    const total = state.flights.length;
+    $('drawerTitle').textContent = 'Flights · ' + (st.count === total ? fmtInt(total) : fmtInt(st.count) + ' of ' + fmtInt(total));
+    $('peekStats').textContent = fmtInt(st.distance) + ' yd · ' + fmtHours(st.duration);
+  }
   function renderList() {
     const ul = $('list');
     ul.textContent = '';
     const list = state.flights.filter(shown);
     renderResult(list.length);
+    renderStats(list);
     if (!list.length) {
       let msg = 'No flights to show.';
       if (state.flights.length && searchActive() && !state.match.size) msg = 'No flights match this search. Try part of a name, or clear the search.';
@@ -751,7 +900,7 @@ function posAt(pts, t, nw, nh) {
       b.addEventListener('mouseleave', () => { state.hover = null; applyHighlight(); });
       b.addEventListener('focus', () => { state.hover = f.id; applyHighlight(); });
       b.addEventListener('blur', () => { state.hover = null; applyHighlight(); });
-      b.addEventListener('click', () => selectFlight(f.id));
+      b.addEventListener('click', () => pickFromList(f.id));
       li.append(b);
       ul.append(li);
     }
@@ -786,8 +935,10 @@ function posAt(pts, t, nw, nh) {
     svg.append(gRoutes, gTrail, gMarks, gLabels, gFlyer);
     const flights = state.flights.filter((f) => f.continent === state.cont && shown(f) && f.pts.length >= 2);
     const labels = []; // {x, y, name, ids}
+    const marks = new Map(); // marker spots, for the flyers to fade near
     const place = (f, p, nodeName, kind) => {
       const x = p[1] * state.nw, y = p[2] * state.nh;
+      marks.set(Math.round(x) + ',' + Math.round(y), [x, y]);
       const color = FACTION_COLOR[groupOf(f)];
       const g = sv('g', {});
       const shape = kind === 'start'
@@ -802,16 +953,21 @@ function posAt(pts, t, nw, nh) {
       if (!lab) { lab = { x: x, y: y, name: key, ids: new Set() }; labels.push(lab); }
       lab.ids.add(f.id);
     };
+    let box = null;
     for (const f of flights) {
+      if (!box) box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (const p of f.pts) { box.x0 = Math.min(box.x0, p[1]); box.x1 = Math.max(box.x1, p[1]); box.y0 = Math.min(box.y0, p[2]); box.y1 = Math.max(box.y1, p[2]); }
       const g = sv('g', { class: 'route' });
       const pts = ptsAttr(f);
       const color = FACTION_COLOR[groupOf(f)];
       g.append(
+        sv('polyline', { class: 'route-glow', points: pts, stroke: color }),
         sv('polyline', { class: 'route-halo', points: pts }),
         sv('polyline', { class: 'route-line', points: pts, stroke: color }),
         sv('polyline', { class: 'route-core', points: pts })
       );
-      for (const sp of arrowSpots(f.pts, state.nw, state.nh)) {
+      // direction arrows only under reduced motion; otherwise the flyers show the way (user 13.12.)
+      if (reduceMotion.matches) for (const sp of arrowSpots(f.pts, state.nw, state.nh)) {
         const ag = sv('g', {});
         ag.append(sv('polygon', { points: '5,0 -4,-3.8 -4,3.8', fill: color, class: 'mk' }));
         g.append(ag);
@@ -824,18 +980,29 @@ function posAt(pts, t, nw, nh) {
       place(f, f.pts[0], f.from, 'start');
       place(f, f.pts[f.pts.length - 1], f.to, 'end');
     }
+    // town labels; a transparent pill behind the name and a dot over the marker make the town clickable
+    const pills = [];
     for (const l of labels) {
-      const g = sv('g', {});
+      const g = sv('g', { class: 'town' });
+      const bg = sv('rect', { class: 'town-hit town-bg', x: 4, y: -10, height: 20, rx: 10, width: 14 + l.name.length * 7.2, 'data-town': l.name });
       const t = sv('text', { class: 'lbl', x: 9, y: 4 });
       t.textContent = l.name;
-      g.append(t);
+      g.append(bg, t, sv('circle', { class: 'town-hit', r: 9, 'data-town': l.name }));
       gLabels.append(g);
       scaled.push({ g: g, x: l.x, y: l.y });
       labelEls.push({ ids: l.ids, el: t });
+      pills.push([bg, t]);
     }
+    if (!stage.hidden) {
+      const widths = pills.map((p) => { try { return p[1].getComputedTextLength(); } catch (e) { return 0; } });
+      pills.forEach((p, i) => { if (widths[i] > 0) p[0].setAttribute('width', (widths[i] + 12).toFixed(1)); });
+    }
+    state.routeBox = box;
     buildReplay();
     applyScaled();
     applyHighlight();
+    setTowns(Array.from(marks.values()), labels.map((l, i) => ({ x: l.x, y: l.y, name: l.name, t: pills[i][1] })));
+    buildFlyers(flights);
   }
   // Markers, labels, arrows and the replay marker keep a constant screen size: scale(1/s) about their spot.
   function setScaled(o, k) {
@@ -863,6 +1030,222 @@ function posAt(pts, t, nw, nh) {
       r.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+
+  // ---------- flyers: light streaks looping along every drawn route, on a canvas in screen coordinates ----------
+  // Drawn outside the stage so the route SVG isn't repainted every frame. Each flyer runs by the recorded t
+  // at x30 with a fixed per-route phase: it fades in after takeoff, fades out before landing, rests and starts
+  // over. The tail is a fixed screen length measured back along the recorded path. Flyers fade out near town
+  // markers and over town names, so they never cover a label.
+  const FLY_SPEED = 30, FLY_REST = 0.08, FLY_FADE = 0.06; // rest and fades as parts of the loop
+  const FLY_GAP = 75; // recorded seconds between flyers on one route (at x30: 2.5 s apart)
+  const TAIL_PX = 36, TAIL_N = 12, GLOW_R = 4.5, CORE_R = 1.6;
+  const TOWN_R = 14, TOWN_FADE = 10, LABEL_PAD = 3; // screen px
+  const fly = {
+    routes: [], raf: 0, running: false, dpr: 1, drew: true, glow: {}, tails: {},
+    marks: new Float64Array(0), // marker spots, map px, x,y pairs
+    labels: [], // {x, y, name, t}: label anchors in map px and their text elements
+    boxes: new Float64Array(0), // each label's text box around its anchor, screen px: x0,y0,x1,y1
+    mS: new Float64Array(0), bS: new Float64Array(0) // the same in screen px, refreshed every frame
+  };
+  // a soft light around each head: one radial gradient per tint, centered on 0,0 and drawn translated
+  function glowFor(tint) {
+    if (!fly.glow[tint]) {
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, GLOW_R);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      g.addColorStop(0.4, tint + 'cc');
+      g.addColorStop(1, tint + '00');
+      fly.glow[tint] = g;
+    }
+    return fly.glow[tint];
+  }
+  // tail colors from near white at the head to the plain tint at the end, one per tail segment
+  function tailColors(tint) {
+    if (!fly.tails[tint]) {
+      const c = [1, 3, 5].map((i) => parseInt(tint.slice(i, i + 2), 16));
+      fly.tails[tint] = Array.from({ length: TAIL_N }, (_, j) => {
+        const w = Math.max(0, 0.75 - j / (TAIL_N * 0.6)); // share of white
+        return 'rgb(' + c.map((v) => Math.round(v + (255 - v) * w)).join(',') + ')';
+      });
+    }
+    return fly.tails[tint];
+  }
+  function setTowns(marks, labels) {
+    fly.marks = new Float64Array(marks.length * 2);
+    marks.forEach((m, i) => { fly.marks[i * 2] = m[0]; fly.marks[i * 2 + 1] = m[1]; });
+    fly.labels = labels;
+    fly.mS = new Float64Array(fly.marks.length);
+    fly.bS = new Float64Array(labels.length * 4);
+    measureTownBoxes();
+  }
+  // Label groups are scaled by 1/s, so a text box in the label's own units is already in screen px.
+  function measureTownBoxes() {
+    const b = new Float64Array(fly.labels.length * 4);
+    fly.labels.forEach((l, i) => {
+      let bb = null;
+      try { bb = l.t.getBBox(); } catch (e) { bb = null; }
+      if (!bb || !(bb.width > 0)) bb = { x: 9, y: -9, width: l.name.length * 7.2, height: 17 }; // not laid out yet
+      b[i * 4] = bb.x - LABEL_PAD; b[i * 4 + 1] = bb.y - LABEL_PAD;
+      b[i * 4 + 2] = bb.x + bb.width + LABEL_PAD; b[i * 4 + 3] = bb.y + bb.height + LABEL_PAD;
+    });
+    fly.boxes = b;
+  }
+  // once the web font is in, the names have their final widths: resize the click pills and the flyers' boxes
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (stage.hidden) return;
+      for (const g of svg.querySelectorAll('.town')) {
+        const t = g.querySelector('.lbl'), bg = g.querySelector('.town-bg');
+        let w = 0;
+        try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
+        if (w > 0) bg.setAttribute('width', (w + 12).toFixed(1));
+      }
+      measureTownBoxes();
+    });
+  }
+  function buildFlyers(flights) {
+    fly.routes = [];
+    for (const f of flights) {
+      const n = f.pts.length;
+      const ts = new Float64Array(n), xs = new Float64Array(n), ys = new Float64Array(n), ds = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        ts[i] = f.pts[i][0]; xs[i] = f.pts[i][1] * state.nw; ys[i] = f.pts[i][2] * state.nh;
+        ds[i] = i ? ds[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) : 0; // distance flown, map px
+      }
+      const span = ts[n - 1] - ts[0];
+      if (!(span > 0)) continue;
+      const loop = span / (1 - FLY_REST);
+      const seed = f.started ? f.started * 0.6180339887 : (f.id + 1) * 0.7548776662;
+      const tint = FACTION_TINT[groupOf(f)];
+      // several flyers per route, one every FLY_GAP s of recorded flight (user 13.12.: more flyers)
+      const count = Math.max(2, Math.round(loop / FLY_GAP));
+      fly.routes.push({ id: f.id, tint: tint, tail: tailColors(tint), ts: ts, xs: xs, ys: ys, ds: ds, t0: ts[0], span: span, loop: loop, phase: (seed % 1) * loop, count: count });
+    }
+    syncFlyers();
+  }
+  // index of the last entry <= v in a sorted array (0 when v is before the start)
+  function floorIndex(arr, v) {
+    let lo = 0, hi = arr.length - 1;
+    if (v >= arr[hi]) return hi;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m] <= v) lo = m; else hi = m; }
+    return lo;
+  }
+  // position (map px) and distance flown at recorded time t: out = [x, y, d]
+  function atTime(r, t, out) {
+    const n = r.ts.length, lo = floorIndex(r.ts, t), hi = Math.min(n - 1, lo + 1);
+    const span = r.ts[hi] - r.ts[lo], u = span > 0 ? Math.min(1, Math.max(0, (t - r.ts[lo]) / span)) : 0;
+    out[0] = r.xs[lo] + (r.xs[hi] - r.xs[lo]) * u;
+    out[1] = r.ys[lo] + (r.ys[hi] - r.ys[lo]) * u;
+    out[2] = r.ds[lo] + (r.ds[hi] - r.ds[lo]) * u;
+  }
+  // position (map px) at distance d along the path
+  function atDist(r, d, out) {
+    const n = r.ds.length, lo = floorIndex(r.ds, d), hi = Math.min(n - 1, lo + 1);
+    const len = r.ds[hi] - r.ds[lo], u = len > 0 ? Math.min(1, Math.max(0, (d - r.ds[lo]) / len)) : 0;
+    out[0] = r.xs[lo] + (r.xs[hi] - r.xs[lo]) * u;
+    out[1] = r.ys[lo] + (r.ys[hi] - r.ys[lo]) * u;
+  }
+  // 0 within TOWN_R of a marker or inside a label's box, rising to 1 over TOWN_FADE px (screen px in, mS/bS current)
+  function townFade(x, y) {
+    let f = 1;
+    const m = fly.mS, b = fly.bS, near = TOWN_R + TOWN_FADE;
+    for (let i = 0; i < m.length; i += 2) {
+      const dx = x - m[i], dy = y - m[i + 1];
+      if (dx > near || dx < -near || dy > near || dy < -near) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < near) { f = Math.min(f, Math.max(0, (d - TOWN_R) / TOWN_FADE)); if (f === 0) return 0; }
+    }
+    for (let i = 0; i < b.length; i += 4) {
+      const dx = Math.max(b[i] - x, 0, x - b[i + 2]), dy = Math.max(b[i + 1] - y, 0, y - b[i + 3]);
+      if (dx >= TOWN_FADE || dy >= TOWN_FADE) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < TOWN_FADE) { f = Math.min(f, d / TOWN_FADE); if (f === 0) return 0; }
+    }
+    return f;
+  }
+  function drawFlyers() {
+    fly.raf = 0;
+    if (!fly.running) return;
+    const W = state.vw, H = state.vh, s = state.s, tx = state.tx, ty = state.ty, dpr = fly.dpr;
+    const now = performance.now() / 1000;
+    const active = state.hover !== null ? state.hover : state.pinned;
+    const replaying = card.hidden ? null : rp.id;
+    const p = [0, 0, 0];
+    let drew = false;
+    // town markers and label boxes in screen px for this frame
+    for (let i = 0; i < fly.marks.length; i += 2) { fly.mS[i] = fly.marks[i] * s + tx; fly.mS[i + 1] = fly.marks[i + 1] * s + ty; }
+    for (let i = 0; i < fly.labels.length; i++) {
+      const ax = fly.labels[i].x * s + tx, ay = fly.labels[i].y * s + ty, j = i * 4;
+      fly.bS[j] = ax + fly.boxes[j]; fly.bS[j + 1] = ay + fly.boxes[j + 1]; fly.bS[j + 2] = ax + fly.boxes[j + 2]; fly.bS[j + 3] = ay + fly.boxes[j + 3];
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (fly.drew) ctx.clearRect(0, 0, W, H);
+    ctx.lineCap = 'butt';
+    const step = TAIL_PX / TAIL_N / s; // map px between tail samples
+    for (const r of fly.routes) {
+      if (r.id === replaying) continue; // the replay marker flies this one
+      for (let q = 0; q < r.count; q++) {
+        const u = (now * FLY_SPEED + r.phase + q * r.loop / r.count) % r.loop;
+        if (u >= r.span) continue; // resting between laps
+        const fade = FLY_FADE * r.loop;
+        let a = Math.min(1, u / fade, (r.span - u) / fade);
+        if (active !== null && active !== r.id) a *= 0.2;
+        if (a < 0.02) continue;
+        atTime(r, r.t0 + u, p);
+        const hx = p[0] * s + tx, hy = p[1] * s + ty, hd = p[2];
+        if (hx < -TAIL_PX || hy < -TAIL_PX || hx > W + TAIL_PX || hy > H + TAIL_PX) continue;
+        const hf = townFade(hx, hy);
+        // the tail: TAIL_N short segments back along the path, thinning, cooling and fading to nothing
+        let px = hx, py = hy, pf = hf;
+        for (let j = 1; j <= TAIL_N; j++) {
+          const d = hd - j * step;
+          atDist(r, d > 0 ? d : 0, p);
+          const x = p[0] * s + tx, y = p[1] * s + ty, f = townFade(x, y);
+          const k = 1 - (j - 0.5) / TAIL_N;
+          const al = a * Math.min(pf, f) * Math.pow(k, 0.8) * 0.95;
+          if (al > 0.01) {
+            ctx.globalAlpha = al;
+            ctx.strokeStyle = r.tail[j - 1];
+            ctx.lineWidth = 0.6 + 2.9 * k;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+            drew = true;
+          }
+          px = x; py = y; pf = f;
+          if (d <= 0) break;
+        }
+        const ha = a * hf;
+        if (ha > 0.02) {
+          ctx.globalAlpha = ha;
+          ctx.setTransform(dpr, 0, 0, dpr, hx * dpr, hy * dpr);
+          ctx.fillStyle = glowFor(r.tint);
+          ctx.beginPath(); ctx.arc(0, 0, GLOW_R, 0, 6.2832); ctx.fill();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.arc(hx, hy, CORE_R, 0, 6.2832); ctx.fill();
+          drew = true;
+        }
+      } // each flyer on this route
+    }
+    ctx.globalAlpha = 1;
+    fly.drew = drew;
+    fly.raf = requestAnimationFrame(drawFlyers);
+  }
+  // Run the loop only when there is something to animate and someone to see it.
+  function syncFlyers() {
+    const want = fly.routes.length > 0 && !reduceMotion.matches && !document.hidden && !stage.hidden && !state.imgError;
+    if (want && !fly.running) {
+      measureTownBoxes(); // the labels may not have been laid out when the overlay was built
+      fly.running = true;
+      fly.drew = true;
+      fly.raf = requestAnimationFrame(drawFlyers);
+    } else if (!want && fly.running) {
+      fly.running = false;
+      cancelAnimationFrame(fly.raf);
+      fly.raf = 0;
+    }
+    if (!want) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    canvas.dataset.running = fly.running ? '1' : '0';
+  }
+  document.addEventListener('visibilitychange', syncFlyers);
 
   // ---------- replay of the pinned flight ----------
   function clearReplayGraphics() {
@@ -967,10 +1350,7 @@ function posAt(pts, t, nw, nh) {
     rp.last = performance.now();
     drawReplay();
   });
-  // the card sits on the map: keep its clicks and keys away from map panning and arrow-key panning
-  card.addEventListener('pointerdown', (e) => e.stopPropagation());
-  card.addEventListener('keydown', (e) => e.stopPropagation());
-  reduceMotion.addEventListener('change', () => { if (reduceMotion.matches) replayStop(); syncReplayControls(); });
+  reduceMotion.addEventListener('change', () => { if (reduceMotion.matches) replayStop(); renderOverlay(); syncReplayControls(); syncFlyers(); });
 
   // ---------- continent / image ----------
   function setContinent(c, force) {
@@ -982,6 +1362,8 @@ function posAt(pts, t, nw, nh) {
     hideTip();
     state.imgError = false;
     stage.hidden = true;
+    fly.routes = [];
+    syncFlyers();
     clearTiles();
     const wanted = CONT[c].img;
     img.onload = () => { if (state.cont === c) onImage(true); };
@@ -1009,17 +1391,60 @@ function posAt(pts, t, nw, nh) {
   }
 
   // ---------- view transform ----------
+  function setVar(name, v) { if (app.style.getPropertyValue(name) !== v) app.style.setProperty(name, v); }
+  // Size of the view and the safe rect: the part of the map not under the top bar and the open drawer (or the
+  // bottom sheet on small screens). Reset view, fits and the minimum zoom use it; panning still goes under.
   function measure() {
-    // the padding box: the stage is positioned inside the frame's border
     state.vw = view.clientWidth; state.vh = view.clientHeight;
-    const fit = Math.min(state.vw / state.nw, state.vh / state.nh) || 0.1;
+    let top = 0, right = 0, bottom = 0;
+    if (narrow.matches) {
+      setVar('--drawer-space', '0px');
+      const peek = dhead.offsetHeight;
+      setVar('--peek', peek + 'px');
+      const sheetBottom = drawer.offsetTop + drawer.offsetHeight; // layout box, not the slide transform
+      bottom = Math.max(0, state.vh - sheetBottom + (state.drawerOpen ? drawer.offsetHeight : peek));
+    } else {
+      setVar('--drawer-space', (drawer.offsetWidth + 10) + 'px');
+      if (state.drawerOpen) right = Math.max(0, state.vw - drawer.offsetLeft);
+      else top = drawer.offsetTop + drawer.offsetHeight;
+    }
+    top = Math.max(top, topbar.offsetTop + topbar.offsetHeight);
+    const x0 = 16, x1 = state.vw - (right ? right + 16 : 16);
+    const y0 = top + 12, y1 = state.vh - (bottom ? bottom + 12 : 16);
+    state.safe = { x: x0, y: y0, w: Math.max(60, x1 - x0), h: Math.max(60, y1 - y0) };
+    setVar('--inset-top', top + 'px');
+    setVar('--inset-right', right + 'px');
+    setVar('--inset-bottom', bottom + 'px');
+    setVar('--safe-cx', Math.round(state.safe.x + state.safe.w / 2) + 'px');
+    view.dataset.safe = [state.safe.x, state.safe.y, state.safe.w, state.safe.h].map(Math.round).join(',');
+    const fit = Math.min(state.safe.w / state.nw, state.safe.h / state.nh) || 0.1;
     state.minS = fit;
     state.maxS = Math.max(fit * 4, 6);
+    // the flyer canvas matches the view in device pixels
+    const dpr = window.devicePixelRatio || 1;
+    const cw = Math.round(state.vw * dpr), ch = Math.round(state.vh * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; fly.drew = true; }
+    fly.dpr = dpr;
   }
   // pointer position inside the view's padding box
   function viewPoint(clientX, clientY) {
     const r = view.getBoundingClientRect();
     return { x: clientX - r.left - view.clientLeft, y: clientY - r.top - view.clientTop };
+  }
+  // The reset view: the drawn routes fitted into the safe rect with a 1.4 margin, between the whole-map zoom
+  // and 3x it; the whole map when nothing is drawn. Along each axis the map covers the safe rect when it is
+  // big enough (so no empty band shows beside it), else it is centered.
+  function homeView() {
+    const sf = state.safe, b = state.routeBox;
+    let s = state.minS, cx = state.nw / 2, cy = state.nh / 2;
+    if (b) {
+      const w = Math.max((b.x1 - b.x0) * state.nw, 40), h = Math.max((b.y1 - b.y0) * state.nh, 40);
+      s = Math.min(sf.w / (w * 1.4), sf.h / (h * 1.4));
+      s = Math.min(state.maxS, state.minS * 3, Math.max(state.minS, s));
+      cx = ((b.x0 + b.x1) / 2) * state.nw; cy = ((b.y0 + b.y1) / 2) * state.nh;
+    }
+    const axis = (lo, len, size, c) => (size <= len ? lo + (len - size) / 2 : Math.min(lo, Math.max(lo + len - size, lo + len / 2 - c * s)));
+    return { s: s, tx: axis(sf.x, sf.w, state.nw * s, cx), ty: axis(sf.y, sf.h, state.nh * s, cy) };
   }
   function clampView(tx, ty, s) {
     const w = state.nw * s, h = state.nh * s;
@@ -1038,7 +1463,8 @@ function posAt(pts, t, nw, nh) {
     idleTimer = setTimeout(() => { stage.style.willChange = ''; }, 150);
     clearTimeout(tileTimer);
     tileTimer = setTimeout(updateTiles, 120);
-    state.atFit = Math.abs(s - state.minS) < 1e-6 && Math.abs(c.tx - (state.vw - state.nw * s) / 2) < 1 && Math.abs(c.ty - (state.vh - state.nh * s) / 2) < 1;
+    const hv = homeView();
+    state.atFit = Math.abs(s - hv.s) < 1e-6 && Math.abs(c.tx - hv.tx) < 1 && Math.abs(c.ty - hv.ty) < 1;
   }
   // ---------- tile layer ----------
   const TILE = 512, GUTTER = 2, MAX_TILES = 150; // GUTTER: extra px baked into each tile's right/bottom edge
@@ -1123,16 +1549,17 @@ function posAt(pts, t, nw, nh) {
     anim = requestAnimationFrame(step);
   }
   function resetView(animate) {
-    const s = state.minS;
-    animateTo((state.vw - state.nw * s) / 2, (state.vh - state.nh * s) / 2, s, animate);
+    const hv = homeView();
+    animateTo(hv.tx, hv.ty, hv.s, animate);
   }
   function zoomAt(px, py, factor, animate) {
     const s = Math.min(state.maxS, Math.max(state.minS, state.s * factor));
     const k = s / state.s;
     animateTo(px - (px - state.tx) * k, py - (py - state.ty) * k, s, animate);
   }
-  // Fit the view to the union of the given routes' bounding boxes, with a 1.4 margin. While the replay card
-  // shows, fit into the area above it so the card doesn't cover the route's end on small maps.
+  const zoomCenter = (factor) => zoomAt(state.safe.x + state.safe.w / 2, state.safe.y + state.safe.h / 2, factor, true);
+  // Fit the view to the union of the given routes' bounding boxes, with a 1.4 margin, inside the safe rect.
+  // While the replay card shows, fit into the part above it so the card doesn't cover the route's end.
   function fitRoutes(ids, animate) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
     for (const id of ids) {
@@ -1142,13 +1569,14 @@ function posAt(pts, t, nw, nh) {
       for (const p of f.pts) { x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); y0 = Math.min(y0, p[2]); y1 = Math.max(y1, p[2]); }
     }
     if (!n) return;
-    const pad = card.hidden ? 0 : Math.min(card.offsetHeight + 12, state.vh * 0.4);
-    const ah = state.vh - pad;
+    const sf = state.safe;
+    const pad = card.hidden ? 0 : Math.min(card.offsetHeight + 12, sf.h * 0.4);
+    const ah = sf.h - pad;
     const w = Math.max((x1 - x0) * state.nw, 40), h = Math.max((y1 - y0) * state.nh, 40);
-    const s = Math.min(state.vw / (w * 1.4), ah / (h * 1.4));
+    const s = Math.min(sf.w / (w * 1.4), ah / (h * 1.4));
     const cs = Math.min(state.maxS, Math.max(state.minS, s));
     const cx = ((x0 + x1) / 2) * state.nw, cy = ((y0 + y1) / 2) * state.nh;
-    animateTo(state.vw / 2 - cx * cs, ah / 2 - cy * cs, cs, animate);
+    animateTo(sf.x + sf.w / 2 - cx * cs, sf.y + ah / 2 - cy * cs, cs, animate);
   }
   function unpin() {
     state.pinned = null;
@@ -1170,16 +1598,41 @@ function posAt(pts, t, nw, nh) {
     }
     renderOverlay();
     fitRoutes([id], true);
-    if (narrow.matches) view.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
   }
-  // Bring a flight's row into view inside the list only (block: nearest); never scrolls the page.
+  // From the list or the longest-flight figure: on small screens fold the sheet away first so the map shows.
+  function pickFromList(id) {
+    if (narrow.matches && state.drawerOpen && state.pinned !== id) setDrawer(false, false);
+    selectFlight(id);
+  }
+  // Bring a flight's row into view inside the drawer (block: nearest); never scrolls the page.
   function scrollRowIntoList(id) {
-    const ul = $('list'), row = $('row-' + id);
+    const sc = narrow.matches ? dbody : $('list'), row = $('row-' + id);
     if (!row) return;
-    const r = row.getBoundingClientRect(), u = ul.getBoundingClientRect();
-    if (r.top < u.top) ul.scrollTop += r.top - u.top;
-    else if (r.bottom > u.bottom) ul.scrollTop += Math.min(r.bottom - u.bottom, r.top - u.top);
+    const r = row.getBoundingClientRect(), u = sc.getBoundingClientRect();
+    if (r.top < u.top) sc.scrollTop += r.top - u.top;
+    else if (r.bottom > u.bottom) sc.scrollTop += Math.min(r.bottom - u.bottom, r.top - u.top);
   }
+
+  // ---------- drawer ----------
+  function setDrawer(open, animate) {
+    const wasFit = state.atFit;
+    state.drawerOpen = open;
+    if (!animate) drawer.classList.add('instant'); // e.g. at start: the sheet must not slide into place
+    drawer.classList.toggle('closed', !open);
+    app.classList.toggle('drawer-open', open);
+    dhead.setAttribute('aria-expanded', open ? 'true' : 'false');
+    dbody.inert = !open;
+    measure(); // reads the layout, so the new state is applied while transitions are off
+    if (!animate) drawer.classList.remove('instant');
+    if (stage.hidden) return;
+    if (wasFit) resetView(animate); else setView(state.tx, state.ty, state.s);
+  }
+  dhead.addEventListener('click', () => setDrawer(!state.drawerOpen, true));
+  narrow.addEventListener('change', () => setDrawer(!narrow.matches, false));
+  $('stLongest').addEventListener('click', (e) => {
+    const id = Number(e.currentTarget.dataset.id);
+    if (Number.isInteger(id)) { pickFromList(id); scrollRowIntoList(id); }
+  });
 
   // ---------- hover tooltip on the map ----------
   function hitId(t) {
@@ -1187,6 +1640,7 @@ function posAt(pts, t, nw, nh) {
     const id = Number(t.getAttribute('data-id'));
     return Number.isInteger(id) && state.flights[id] ? id : null;
   }
+  const townOf = (t) => (t && t.getAttribute && t.getAttribute('data-town')) || null;
   function setMapHover(id) {
     if (id === mapHover) return;
     mapHover = id;
@@ -1194,15 +1648,7 @@ function posAt(pts, t, nw, nh) {
     applyHighlight();
   }
   function hideTip() { tip.hidden = true; }
-  function showTip(id, clientX, clientY) {
-    const f = state.flights[id];
-    if (!f) { hideTip(); return; }
-    if (tip.dataset.id !== String(id)) {
-      tip.dataset.id = String(id);
-      $('tipSw').style.background = FACTION_COLOR[groupOf(f)];
-      $('tipName').textContent = short(f.from) + ' → ' + short(f.to);
-      $('tipNums').textContent = groupOf(f) + ' · ' + fmtDur(f.duration) + ' · ' + fmtInt(f.distance) + ' yd';
-    }
+  function placeTip(clientX, clientY) {
     tip.hidden = false;
     const p = viewPoint(clientX, clientY), w = tip.offsetWidth, h = tip.offsetHeight;
     let x = p.x + 14, y = p.y + 18;
@@ -1212,23 +1658,48 @@ function posAt(pts, t, nw, nh) {
     y = Math.max(6, y);
     tip.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
   }
+  function showTip(id, clientX, clientY) {
+    const f = state.flights[id];
+    if (!f) { hideTip(); return; }
+    if (tip.dataset.id !== String(id)) {
+      tip.dataset.id = String(id);
+      tip.classList.remove('town-tip');
+      $('tipSw').hidden = false;
+      $('tipSw').style.background = FACTION_COLOR[groupOf(f)];
+      $('tipName').textContent = short(f.from) + ' → ' + short(f.to);
+      $('tipNums').textContent = groupOf(f) + ' · ' + fmtDur(f.duration) + ' · ' + fmtInt(f.distance) + ' yd';
+    }
+    placeTip(clientX, clientY);
+  }
+  function showTownTip(town, clientX, clientY) {
+    const key = 'town:' + town + ':' + townAction(town);
+    if (tip.dataset.id !== key) {
+      tip.dataset.id = key;
+      tip.classList.add('town-tip');
+      $('tipSw').hidden = true;
+      $('tipName').textContent = town;
+      $('tipNums').textContent = townAction(town) === 'to' ? 'Click to search flights to here' : 'Click to search flights from here';
+    }
+    placeTip(clientX, clientY);
+  }
   function hoverAt(e) {
     if (e.pointerType === 'touch') return;
-    const inCard = e.target && e.target.closest && e.target.closest('.replay');
-    const id = inCard ? null : hitId(e.target);
+    const town = townOf(e.target);
+    if (town) { setMapHover(null); showTownTip(town, e.clientX, e.clientY); return; }
+    const id = hitId(e.target);
     setMapHover(id);
     if (id !== null) showTip(id, e.clientX, e.clientY); else hideTip();
   }
 
   // ---------- map input ----------
-  // A press that moves under 5 px with one pointer is a click: on a route it pins it, on the map it unpins.
-  // The view captures the pointer, so the route under the press is read from pointerdown's target.
+  // A press that moves under 5 px with one pointer is a click: on a town it searches, on a route it pins it,
+  // on the map it unpins. The view captures the pointer, so what's under the press is read from pointerdown.
   const ptrs = new Map();
-  let press = null; // {id, x, y, moved, multi}
+  let press = null; // {id, town, x, y, moved, multi}
   view.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     cancelAnimationFrame(anim);
-    if (!ptrs.size) press = { id: hitId(e.target), x: e.clientX, y: e.clientY, moved: false, multi: false };
+    if (!ptrs.size) press = { id: hitId(e.target), town: townOf(e.target), x: e.clientX, y: e.clientY, moved: false, multi: false };
     else if (press) press.multi = true;
     try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1261,7 +1732,8 @@ function posAt(pts, t, nw, nh) {
     const p = press;
     if (!ptrs.size) press = null;
     if (!p || !single || p.moved || p.multi) return;
-    if (p.id !== null) { selectFlight(p.id); scrollRowIntoList(p.id); }
+    if (p.town) townClick(p.town); // a town wins over a route under the same press
+    else if (p.id !== null) { selectFlight(p.id); scrollRowIntoList(p.id); }
     else if (state.pinned !== null) unpin();
   });
   view.addEventListener('pointercancel', (e) => { endPtr(e); press = null; });
@@ -1275,8 +1747,8 @@ function posAt(pts, t, nw, nh) {
   }, { passive: false });
   view.addEventListener('keydown', (e) => {
     const step = 60;
-    if (e.key === '+' || e.key === '=') zoomAt(state.vw / 2, state.vh / 2, 1.5, true);
-    else if (e.key === '-' || e.key === '_') zoomAt(state.vw / 2, state.vh / 2, 1 / 1.5, true);
+    if (e.key === '+' || e.key === '=') zoomCenter(1.5);
+    else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.5);
     else if (e.key === '0') resetView(true);
     else if (e.key === 'ArrowLeft') setView(state.tx + step, state.ty, state.s);
     else if (e.key === 'ArrowRight') setView(state.tx - step, state.ty, state.s);
@@ -1285,18 +1757,22 @@ function posAt(pts, t, nw, nh) {
     else return;
     e.preventDefault();
   });
-  $('zoomIn').addEventListener('click', () => zoomAt(state.vw / 2, state.vh / 2, 1.6, true));
-  $('zoomOut').addEventListener('click', () => zoomAt(state.vw / 2, state.vh / 2, 1 / 1.6, true));
+  $('zoomIn').addEventListener('click', () => zoomCenter(1.6));
+  $('zoomOut').addEventListener('click', () => zoomCenter(1 / 1.6));
   $('zoomReset').addEventListener('click', () => resetView(true));
   $('contKalimdor').addEventListener('click', () => setContinent(1414));
   $('contEK').addEventListener('click', () => setContinent(1415));
   if (window.ResizeObserver) {
-    new ResizeObserver(() => {
+    // the window, the top bar (it wraps) and the drawer all change the safe rect
+    const ro = new ResizeObserver(() => {
       if (stage.hidden) return;
+      const before = view.dataset.safe + '|' + state.vw + 'x' + state.vh;
       const wasFit = state.atFit;
       measure();
+      if (view.dataset.safe + '|' + state.vw + 'x' + state.vh === before) return;
       if (wasFit) resetView(false); else setView(state.tx, state.ty, state.s);
-    }).observe(view);
+    });
+    ro.observe(view); ro.observe(topbar); ro.observe(drawer);
   }
 
   // ---------- search input ----------
@@ -1329,6 +1805,7 @@ function posAt(pts, t, nw, nh) {
   async function start() {
     try { localStorage.removeItem('flightmap.loaded.v1'); } catch (e) { /* storage blocked: ignore */ }
     state.imgError = false;
+    setDrawer(!narrow.matches, false); // drawer open on wide screens, sheet folded on small ones
     let list = [];
     try {
       let arr = window.FLIGHT_DATA;
