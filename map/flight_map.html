@@ -691,7 +691,7 @@ function worldToContView(v, cont, nwC, NW, NH) {
   const inFrom = $('searchFrom'), inTo = $('searchTo');
   const state = {
     flights: [], loadError: '',
-    cont: 1414, hidden: new Set(), pinned: null, hover: null,
+    cont: WORLD_MAP, hidden: new Set(), pinned: null, hover: null,
     qFrom: '', qTo: '', match: null, // match: Map of flight id -> {i, j} while a search is active, else null
     imgError: false, pendingFit: null, // pendingFit: flight ids to fit once the map image is in
     drawerOpen: true,
@@ -749,10 +749,8 @@ function worldToContView(v, cont, nwC, NW, NH) {
     state.pinned = null; state.hover = null; state.hidden = new Set(); state.pendingFit = null;
     worldPts.clear();
     computeMatch();
-    const latest = state.flights[0];
-    const cont = latest && CONT_RECT[latest.continent] ? latest.continent : 1414; // the latest flight's continent
     renderAll();
-    setContinent(cont, true);
+    setContinent(WORLD_MAP, true); // open on Azeroth, both continents (user, 2026-12-19)
   }
 
   // ---------- search ----------
