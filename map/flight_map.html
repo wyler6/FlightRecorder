@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <title>Flight Routes of Azeroth</title>
-<meta name="claude:search" content="An interactive full-window map of flight-path routes recorded in World of Warcraft, drawn over the Kalimdor and Eastern Kingdoms continent maps and colored by faction. Search routes by where they start and finish or by clicking a town, see totals for the flights shown, zoom into the map art, and replay any recorded flight along its exact path.">
+<meta name="claude:search" content="An interactive full-window map of flight-path routes recorded in World of Warcraft, drawn over the Kalimdor and Eastern Kingdoms continent maps, or both at once on the map of Azeroth, and colored by faction. Search routes by where they start and finish or by clicking a town, see totals for the flights shown, zoom into the map art, and replay any recorded flight along its exact path.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -159,6 +159,15 @@ button { -webkit-tap-highlight-color: transparent; }
 .town-hit { fill: transparent; stroke: none; pointer-events: all; cursor: pointer; }
 .town:hover .town-bg { fill: rgba(243, 214, 139, 0.95); stroke: rgba(58, 39, 8, 0.6); stroke-width: 1; }
 .town:hover .lbl { fill: #1e1404; opacity: 1; }
+/* Azeroth: only the active route's town names show; the dots stay clickable */
+.town.lbl-off .lbl, .town.lbl-off .town-bg { display: none; }
+/* Azeroth: the continent names, large and faint on the art (map units); a click zooms in */
+.cont-name {
+  font-family: var(--font-display); font-size: 58px; letter-spacing: 0.08em;
+  fill: var(--trail-ink); fill-opacity: 0.58; stroke: var(--halo); stroke-opacity: 0.3; stroke-width: 4;
+  paint-order: stroke; stroke-linejoin: round; pointer-events: all; cursor: zoom-in; transition: fill-opacity 0.15s;
+}
+.cont-name:hover { fill-opacity: 0.85; }
 /* replay: the flown part in bright gold over a dark casing, and the flying marker on top */
 .trail-casing { fill: none; stroke: var(--trail-ink); stroke-opacity: 0.85; stroke-width: calc(7px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
 .trail { fill: none; stroke: var(--trail); stroke-width: calc(4px * var(--k, 1)); stroke-linecap: round; stroke-linejoin: round; }
@@ -353,6 +362,8 @@ button { -webkit-tap-highlight-color: transparent; }
   .sfld > span { font-size: 11px; line-height: 1.1; }
   .sfld input { flex: none; height: 22px; padding: 0 8px 0 0; }
 }
+/* the three map tabs share one row on a phone */
+@media (max-width: 440px) { .tab { padding-inline: 8px; gap: 5px; font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -364,7 +375,8 @@ button { -webkit-tap-highlight-color: transparent; }
 
   <div class="topbar" id="topbar">
     <div class="hudbar panel">
-      <div class="seg" role="group" aria-label="Continent">
+      <div class="seg" role="group" aria-label="Map">
+        <button type="button" class="tab" id="contAzeroth" aria-pressed="false">Azeroth <span class="count" id="countAzeroth">0</span></button>
         <button type="button" class="tab" id="contKalimdor" aria-pressed="false">Kalimdor <span class="count" id="countKalimdor">0</span></button>
         <button type="button" class="tab" id="contEK" aria-pressed="false">Eastern Kingdoms <span class="count" id="countEK">0</span></button>
       </div>
@@ -385,7 +397,7 @@ button { -webkit-tap-highlight-color: transparent; }
     <p class="vh" id="searchResult" role="status"></p>
   </div>
 
-  <div class="view" id="view" tabindex="0" role="application" aria-label="Map. Drag to pan, scroll or use plus and minus to zoom. Click a route to pin it, or a town to search from it.">
+  <div class="view" id="view" tabindex="0" role="application" aria-label="Map. Drag to pan, scroll or use plus and minus to zoom; zoom out past a continent to see all of Azeroth. Click a route to pin it, or a town to search from it.">
     <div class="stage" id="stage" hidden>
       <img id="mapImg" alt="" draggable="false">
       <div class="tiles" id="tiles"></div>
@@ -442,6 +454,7 @@ button { -webkit-tap-highlight-color: transparent; }
         <span class="kg"><svg viewBox="-7 -7 14 14" aria-hidden="true"><polygon points="0,-6.2 6.2,0 0,6.2 -6.2,0"/></svg>landing</span>
         <span class="kg kg-arrow"><svg viewBox="-6 -6 12 12" aria-hidden="true"><polygon points="5.5,0 -4.5,-4.4 -4.5,4.4"/></svg>the way you flew</span><br>
         Hover a route for details; click it to pin it and replay the flight. Click a town to search from it.
+        Zoom out past a continent to see all of Azeroth.
       </p>
     </div>
   </aside>
@@ -615,14 +628,52 @@ function statsOf(flights) {
 }
 // ==STATS-END==
 
+// ==WORLD-START==
+// The Azeroth view (uiMap 947) shows both continents on the world map art (maps/azeroth.jpg, the same frame
+// as the continent jpgs). A continent's canvas (cx, cy in 0..1) sits on it at the rectangle CONT_RECT
+// (l, r, t, b as fractions of the world map), from the game's UiMapAssignment rows as computed by
+// tools/build_hires_maps.py continent_rect() (printed by tools/build_world_map.py).
+const WORLD_MAP = 947;
+const CONT_RECT = {
+  1414: { l: -0.185893265, r: 0.634091298, t: 0.067676817, b: 0.887743593 }, // Kalimdor
+  1415: { l: 0.371483106, r: 1.159155105, t: 0.081501082, b: 0.869099975 } // Eastern Kingdoms
+};
+const WORLD_SPLIT = 480 / 1002; // world x between the continents: Kalimdor left of it (build script's SPLIT_X)
+// A flight's points [t, x, y] in a view's 0..1 coordinates: its own pts on its continent, moved onto the
+// world map in Azeroth, null when the view doesn't show it.
+function ptsInView(f, view) {
+  if (view !== WORLD_MAP) return f.continent === view ? f.pts : null;
+  const R = CONT_RECT[f.continent];
+  if (!R) return null;
+  return f.pts.map((p) => [p[0], R.l + p[1] * (R.r - R.l), R.t + p[2] * (R.b - R.t)]);
+}
+// Matched view transforms {tx, ty, s} (screen px = map px * s + t): the Azeroth view that shows continent
+// `cont` exactly where the continent view shows its canvas, and back. nwC: the continent image's width in px;
+// NW, NH: the world image's size in px.
+function contToWorldView(v, cont, nwC, NW, NH) {
+  const R = CONT_RECT[cont], s = v.s * nwC / ((R.r - R.l) * NW);
+  return { tx: v.tx - R.l * NW * s, ty: v.ty - R.t * NH * s, s: s };
+}
+function worldToContView(v, cont, nwC, NW, NH) {
+  const R = CONT_RECT[cont];
+  return { tx: v.tx + R.l * NW * v.s, ty: v.ty + R.t * NH * v.s, s: v.s * (R.r - R.l) * NW / nwC };
+}
+// ==WORLD-END==
+
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const SVGNS = 'http://www.w3.org/2000/svg';
+  // the views: Azeroth (both continents on the world map, no zoom tiles) and the two continents
   const CONT = {
+    947: { name: 'Azeroth', img: 'maps/azeroth.jpg', tiles: null, btn: 'contAzeroth', count: 'countAzeroth' },
     1414: { name: 'Kalimdor', img: 'maps/kalimdor.jpg', tiles: 'kalimdor', btn: 'contKalimdor', count: 'countKalimdor' },
     1415: { name: 'Eastern Kingdoms', img: 'maps/eastern_kingdoms.jpg', tiles: 'eastern_kingdoms', btn: 'contEK', count: 'countEK' }
   };
+  // continent names drawn faintly on the Azeroth art, in world 0..1 units (in the sea below each continent)
+  const CONT_NAME_AT = { 1414: [0.232, 0.918], 1415: [0.724, 0.905] };
+  const IN_FACTOR = 1.05; // zooming into Azeroth switches to a continent at its whole-map zoom times this
+  const TRANSIT_MS = 260;
   // one fixed color per faction, and a light tint of it for the flyers
   const FACTIONS = ['Alliance', 'Horde', 'Other'];
   const FACTION_COLOR = { Alliance: '#1b55a0', Horde: '#b3231a', Other: '#3a6a2c' };
@@ -633,7 +684,8 @@ function statsOf(flights) {
   const SPEEDS = [10, 30, 100];
 
   const app = $('app'), topbar = $('topbar'), drawer = $('drawer'), dhead = $('drawerToggle'), dbody = $('drawerBody');
-  const view = $('view'), stage = $('stage'), img = $('mapImg'), tilesEl = $('tiles'), svg = $('overlay');
+  const view = $('view'), stage = $('stage'), tilesEl = $('tiles'), svg = $('overlay');
+  let img = $('mapImg'); // the shown base image; replaced by the preloaded one of each view
   const canvas = $('flyers'), ctx = canvas.getContext('2d');
   const tip = $('tip'), card = $('replay'), scrub = $('replayScrub'), playBtn = $('replayPlay'), speedBtn = $('replaySpeed');
   const inFrom = $('searchFrom'), inTo = $('searchTo');
@@ -648,9 +700,11 @@ function statsOf(flights) {
     // routeBox: the drawn routes' bounds in 0-1 map units (null when none); the reset view fits it.
     // atFit: the view is at that reset view.
     routeBox: null,
-    nw: 1002, nh: 668, vw: 0, vh: 0, tx: 0, ty: 0, s: 1, minS: 0.1, maxS: 4, atFit: true
+    nw: 1002, nh: 668, vw: 0, vh: 0, tx: 0, ty: 0, s: 1, minS: 0.1, maxS: 4, atFit: true,
+    transitUntil: 0 // while a view switch animates, zoom input waits (performance.now() ms)
   };
   let routeEls = new Map(), markerEls = [], labelEls = [], gRoutes = null, gTrail = null, gFlyer = null, scaled = [];
+  let townLabels = []; // {g, t, x, y, name, ids}: the town label groups of the overlay
   let anim = 0, idleTimer = 0, tileTimer = 0, mapHover = null, lastFitKey = '';
   // replay of the pinned flight; t is game seconds since takeoff
   const rp = { id: null, t: 0, t0: 0, tEnd: 0, total: 0, speed: 30, playing: false, raf: 0, last: 0, trail: null, casing: null, flyer: null };
@@ -664,7 +718,18 @@ function statsOf(flights) {
   const searchActive = () => state.match !== null;
   const matches = (f) => state.match === null || state.match.has(f.id);
   const shown = (f) => matches(f) && !state.hidden.has(groupOf(f));
-  const ptsAttr = (f) => f.pts.map((p) => (p[1] * state.nw).toFixed(1) + ',' + (p[2] * state.nh).toFixed(1)).join(' ');
+  const isWorld = () => state.cont === WORLD_MAP;
+  // Is the flight drawn in the current view (Azeroth shows both continents)?
+  const drawnIn = (f) => (isWorld() ? !!CONT_RECT[f.continent] : f.continent === state.cont);
+  // A flight's points in the current view's 0..1 coordinates; everything that draws or measures routes uses it.
+  const worldPts = new Map();
+  function vpts(f) {
+    if (!isWorld()) return f.continent === state.cont ? f.pts : [];
+    let p = worldPts.get(f);
+    if (!p) { p = ptsInView(f, WORLD_MAP) || []; worldPts.set(f, p); }
+    return p;
+  }
+  const ptsAttr = (f) => vpts(f).map((p) => (p[1] * state.nw).toFixed(1) + ',' + (p[2] * state.nh).toFixed(1)).join(' ');
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -682,9 +747,10 @@ function statsOf(flights) {
     state.flights = list.slice().sort((a, b) => b.started - a.started);
     state.flights.forEach((f, i) => { f.id = i; });
     state.pinned = null; state.hover = null; state.hidden = new Set(); state.pendingFit = null;
+    worldPts.clear();
     computeMatch();
     const latest = state.flights[0];
-    const cont = latest && CONT[latest.continent] ? latest.continent : 1414;
+    const cont = latest && CONT_RECT[latest.continent] ? latest.continent : 1414; // the latest flight's continent
     renderAll();
     setContinent(cont, true);
   }
@@ -700,12 +766,13 @@ function statsOf(flights) {
     }
     state.match = m;
   }
-  // The continent to show for the current search: stay unless it has nothing to show and the other one has.
+  // The view to show for the current search: Azeroth shows both continents, so it stays; a continent view
+  // stays unless it has nothing to show and the other continent has.
   function pickContinent() {
-    if (!searchActive()) return state.cont;
+    if (!searchActive() || isWorld()) return state.cont;
     const has = (c) => state.flights.some((f) => f.continent === c && shown(f));
     if (has(state.cont)) return state.cont;
-    for (const c in CONT) if (has(Number(c))) return Number(c);
+    for (const c in CONT_RECT) if (has(Number(c))) return Number(c);
     return state.cont;
   }
   // Re-filter after the search boxes changed. Returns whether a search was active before.
@@ -729,7 +796,7 @@ function statsOf(flights) {
     const key = normQuery(state.qFrom) + '>' + normQuery(state.qTo) + '@' + state.cont;
     if (!force && key === lastFitKey) return;
     lastFitKey = key;
-    const ids = state.flights.filter((f) => f.continent === state.cont && shown(f) && f.pts.length >= 2).map((f) => f.id);
+    const ids = state.flights.filter((f) => drawnIn(f) && shown(f) && f.pts.length >= 2).map((f) => f.id);
     if (!ids.length) return;
     if (stage.hidden) state.pendingFit = ids;
     else fitRoutes(ids, true);
@@ -788,8 +855,10 @@ function statsOf(flights) {
   }
   function renderCounts() {
     for (const c in CONT) {
-      $(CONT[c].count).textContent = String(state.flights.filter((f) => f.continent === Number(c) && matches(f)).length);
-      $(CONT[c].btn).setAttribute('aria-pressed', Number(c) === state.cont ? 'true' : 'false');
+      const v = Number(c);
+      const n = state.flights.filter((f) => (v === WORLD_MAP ? !!CONT_RECT[f.continent] : f.continent === v) && matches(f)).length;
+      $(CONT[c].count).textContent = String(n);
+      $(CONT[c].btn).setAttribute('aria-pressed', v === state.cont ? 'true' : 'false');
     }
   }
   function renderPlaces() {
@@ -911,7 +980,7 @@ function statsOf(flights) {
   function updateNote() {
     const note = $('mapNote');
     const name = CONT[state.cont].name;
-    const onCont = state.flights.filter((f) => f.continent === state.cont);
+    const onCont = state.flights.filter(drawnIn);
     const hits = onCont.filter(matches);
     let msg = '';
     if (state.imgError) msg = 'Map image ' + CONT[state.cont].img + ' was not found next to this page.';
@@ -931,9 +1000,17 @@ function statsOf(flights) {
     gRoutes = sv('g', {});
     gTrail = sv('g', { class: 'rplayer' });
     gFlyer = sv('g', { class: 'rplayer' });
-    const gMarks = sv('g', {}), gLabels = sv('g', {});
-    svg.append(gRoutes, gTrail, gMarks, gLabels, gFlyer);
-    const flights = state.flights.filter((f) => f.continent === state.cont && shown(f) && f.pts.length >= 2);
+    const gMarks = sv('g', {}), gLabels = sv('g', {}), gConts = sv('g', {});
+    svg.append(gConts, gRoutes, gTrail, gMarks, gLabels, gFlyer);
+    // Azeroth: the continent names, faint and large on the art; a click zooms into that continent
+    if (isWorld()) {
+      for (const c in CONT_NAME_AT) {
+        const t = sv('text', { class: 'cont-name', x: (CONT_NAME_AT[c][0] * state.nw).toFixed(1), y: (CONT_NAME_AT[c][1] * state.nh).toFixed(1), 'text-anchor': 'middle', 'data-cont': c });
+        t.textContent = CONT[c].name;
+        gConts.append(t);
+      }
+    }
+    const flights = state.flights.filter((f) => drawnIn(f) && shown(f) && f.pts.length >= 2);
     const labels = []; // {x, y, name, ids}
     const marks = new Map(); // marker spots, for the flyers to fade near
     const place = (f, p, nodeName, kind) => {
@@ -955,8 +1032,9 @@ function statsOf(flights) {
     };
     let box = null;
     for (const f of flights) {
+      const fp = vpts(f);
       if (!box) box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-      for (const p of f.pts) { box.x0 = Math.min(box.x0, p[1]); box.x1 = Math.max(box.x1, p[1]); box.y0 = Math.min(box.y0, p[2]); box.y1 = Math.max(box.y1, p[2]); }
+      for (const p of fp) { box.x0 = Math.min(box.x0, p[1]); box.x1 = Math.max(box.x1, p[1]); box.y0 = Math.min(box.y0, p[2]); box.y1 = Math.max(box.y1, p[2]); }
       const g = sv('g', { class: 'route' });
       const pts = ptsAttr(f);
       const color = FACTION_COLOR[groupOf(f)];
@@ -967,7 +1045,7 @@ function statsOf(flights) {
         sv('polyline', { class: 'route-core', points: pts })
       );
       // direction arrows only under reduced motion; otherwise the flyers show the way (user 13.12.)
-      if (reduceMotion.matches) for (const sp of arrowSpots(f.pts, state.nw, state.nh)) {
+      if (reduceMotion.matches) for (const sp of arrowSpots(fp, state.nw, state.nh)) {
         const ag = sv('g', {});
         ag.append(sv('polygon', { points: '5,0 -4,-3.8 -4,3.8', fill: color, class: 'mk' }));
         g.append(ag);
@@ -977,11 +1055,13 @@ function statsOf(flights) {
       g.append(sv('polyline', { class: 'route-hit', points: pts, 'data-id': f.id }));
       gRoutes.append(g);
       routeEls.set(f.id, g);
-      place(f, f.pts[0], f.from, 'start');
-      place(f, f.pts[f.pts.length - 1], f.to, 'end');
+      place(f, fp[0], f.from, 'start');
+      place(f, fp[fp.length - 1], f.to, 'end');
     }
-    // town labels; a transparent pill behind the name and a dot over the marker make the town clickable
-    const pills = [];
+    // town labels; a transparent pill behind the name and a dot over the marker make the town clickable.
+    // In Azeroth the names would crowd, so only the hovered or pinned route's show (applyHighlight); the
+    // dots stay clickable and their tooltip names the town.
+    townLabels = [];
     for (const l of labels) {
       const g = sv('g', { class: 'town' });
       const bg = sv('rect', { class: 'town-hit town-bg', x: 4, y: -10, height: 20, rx: 10, width: 14 + l.name.length * 7.2, 'data-town': l.name });
@@ -991,18 +1071,26 @@ function statsOf(flights) {
       gLabels.append(g);
       scaled.push({ g: g, x: l.x, y: l.y });
       labelEls.push({ ids: l.ids, el: t });
-      pills.push([bg, t]);
-    }
-    if (!stage.hidden) {
-      const widths = pills.map((p) => { try { return p[1].getComputedTextLength(); } catch (e) { return 0; } });
-      pills.forEach((p, i) => { if (widths[i] > 0) p[0].setAttribute('width', (widths[i] + 12).toFixed(1)); });
+      townLabels.push({ g: g, t: t, bg: bg, x: l.x, y: l.y, name: l.name, ids: l.ids });
     }
     state.routeBox = box;
+    setTownMarks(Array.from(marks.values()));
     buildReplay();
     applyScaled();
     applyHighlight();
-    setTowns(Array.from(marks.values()), labels.map((l, i) => ({ x: l.x, y: l.y, name: l.name, t: pills[i][1] })));
+    sizePills();
+    syncTownLabels();
     buildFlyers(flights);
+  }
+  // Fit each label's click pill to its text (once laid out and whenever the web font arrives).
+  function sizePills() {
+    if (stage.hidden) return;
+    for (const l of townLabels) {
+      if (l.g.classList.contains('lbl-off')) continue; // not displayed: no width yet
+      let w = 0;
+      try { w = l.t.getComputedTextLength(); } catch (e) { w = 0; }
+      if (w > 0) l.bg.setAttribute('width', (w + 12).toFixed(1));
+    }
   }
   // Markers, labels, arrows and the replay marker keep a constant screen size: scale(1/s) about their spot.
   function setScaled(o, k) {
@@ -1021,6 +1109,18 @@ function statsOf(flights) {
     if (active !== null && routeEls.has(active)) gRoutes.append(routeEls.get(active));
     for (const m of markerEls) m.el.classList.toggle('dim', active !== null && m.id !== active);
     for (const l of labelEls) l.el.classList.toggle('dim', active !== null && !l.ids.has(active));
+    // Azeroth: names only for the hovered or pinned route
+    const world = isWorld();
+    let flipped = false;
+    for (const l of townLabels) {
+      const off = world && !(active !== null && l.ids.has(active));
+      if (off !== l.g.classList.contains('lbl-off')) {
+        l.g.classList.toggle('lbl-off', off);
+        if (!off) l.g.parentNode.append(l.g); // above the other towns' hidden names and dots
+        flipped = true;
+      }
+    }
+    if (flipped) { sizePills(); syncTownLabels(); }
     const dimReplay = rp.id !== null && active !== null && active !== rp.id;
     if (gTrail) gTrail.classList.toggle('dim', dimReplay);
     if (gFlyer) gFlyer.classList.toggle('dim', dimReplay);
@@ -1069,12 +1169,15 @@ function statsOf(flights) {
     }
     return fly.tails[tint];
   }
-  function setTowns(marks, labels) {
+  function setTownMarks(marks) {
     fly.marks = new Float64Array(marks.length * 2);
     marks.forEach((m, i) => { fly.marks[i * 2] = m[0]; fly.marks[i * 2 + 1] = m[1]; });
-    fly.labels = labels;
     fly.mS = new Float64Array(fly.marks.length);
-    fly.bS = new Float64Array(labels.length * 4);
+  }
+  // the flyers fade over the town names actually shown (in Azeroth only the active route's)
+  function syncTownLabels() {
+    fly.labels = townLabels.filter((l) => !l.g.classList.contains('lbl-off'));
+    fly.bS = new Float64Array(fly.labels.length * 4);
     measureTownBoxes();
   }
   // Label groups are scaled by 1/s, so a text box in the label's own units is already in screen px.
@@ -1093,22 +1196,18 @@ function statsOf(flights) {
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       if (stage.hidden) return;
-      for (const g of svg.querySelectorAll('.town')) {
-        const t = g.querySelector('.lbl'), bg = g.querySelector('.town-bg');
-        let w = 0;
-        try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
-        if (w > 0) bg.setAttribute('width', (w + 12).toFixed(1));
-      }
+      sizePills();
       measureTownBoxes();
     });
   }
   function buildFlyers(flights) {
     fly.routes = [];
     for (const f of flights) {
-      const n = f.pts.length;
+      const fp = vpts(f), n = fp.length;
+      if (n < 2) continue;
       const ts = new Float64Array(n), xs = new Float64Array(n), ys = new Float64Array(n), ds = new Float64Array(n);
       for (let i = 0; i < n; i++) {
-        ts[i] = f.pts[i][0]; xs[i] = f.pts[i][1] * state.nw; ys[i] = f.pts[i][2] * state.nh;
+        ts[i] = fp[i][0]; xs[i] = fp[i][1] * state.nw; ys[i] = fp[i][2] * state.nh;
         ds[i] = i ? ds[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) : 0; // distance flown, map px
       }
       const span = ts[n - 1] - ts[0];
@@ -1263,11 +1362,12 @@ function statsOf(flights) {
     replayStop();
     clearReplayGraphics();
     if (!f || !routeEls.has(id) || f.pts.length < 2) { rp.id = null; card.hidden = true; return; }
+    const fp = vpts(f);
     rp.id = id;
-    rp.t0 = f.pts[0][0];
-    rp.tEnd = f.pts[f.pts.length - 1][0];
+    rp.t0 = fp[0][0];
+    rp.tEnd = fp[fp.length - 1][0];
     rp.t = keepT !== null ? Math.min(rp.tEnd, Math.max(rp.t0, keepT)) : rp.t0;
-    rp.total = posAt(f.pts, Infinity, state.nw, state.nh).dist;
+    rp.total = posAt(fp, Infinity, state.nw, state.nh).dist;
     if (rp.total > 0) {
       // pathLength makes the dash units exactly our own cumulative length in map px
       const L = rp.total.toFixed(3), pts = ptsAttr(f);
@@ -1294,7 +1394,7 @@ function statsOf(flights) {
   function drawReplay() {
     const f = state.flights[rp.id];
     if (!f || !rp.flyer) return;
-    const p = posAt(f.pts, rp.t, state.nw, state.nh);
+    const p = posAt(vpts(f), rp.t, state.nw, state.nh);
     if (rp.trail) {
       const off = Math.max(0, rp.total - p.dist).toFixed(3);
       rp.trail.setAttribute('stroke-dashoffset', off);
@@ -1352,9 +1452,28 @@ function statsOf(flights) {
   });
   reduceMotion.addEventListener('change', () => { if (reduceMotion.matches) replayStop(); renderOverlay(); syncReplayControls(); syncFlyers(); });
 
-  // ---------- continent / image ----------
-  function setContinent(c, force) {
+  // ---------- view (Azeroth or a continent) / image ----------
+  // Every view's base image is preloaded once and swapped into the stage, so a switch to a loaded view happens
+  // within one task: the stage never hides and nothing flashes.
+  const baseImgs = {};
+  function baseImg(c) {
+    if (!baseImgs[c]) {
+      const im = new Image();
+      im.alt = ''; im.draggable = false; im.decoding = 'async';
+      im.src = CONT[c].img;
+      if (im.decode) im.decode().catch(() => { /* reported by onerror */ });
+      baseImgs[c] = im;
+    }
+    return baseImgs[c];
+  }
+  let viewSeq = 0; // the latest setContinent; an older one's image load is ignored
+  const imgOk = (im) => im.complete && im.naturalWidth > 0;
+  const imgSize = (c) => { const im = baseImg(c); return imgOk(im) ? [im.naturalWidth, im.naturalHeight] : [2004, 1336]; };
+  // opts (optional): {from, to, animate}: start the new view at transform `from` (e.g. matched to what was on
+  // screen, scale may be outside this view's range), then go to `to` (default: the home view).
+  function setContinent(c, force, opts) {
     if (!force && c === state.cont) return;
+    cancelAnimationFrame(anim);
     state.cont = c;
     renderCounts();
     replayStop();
@@ -1365,14 +1484,16 @@ function statsOf(flights) {
     fly.routes = [];
     syncFlyers();
     clearTiles();
-    const wanted = CONT[c].img;
-    img.onload = () => { if (state.cont === c) onImage(true); };
-    img.onerror = () => { if (state.cont === c) onImage(false); };
-    if (img.getAttribute('src') === wanted && img.complete && img.naturalWidth) onImage(true);
-    else img.src = wanted;
+    const im = baseImg(c);
+    if (img !== im) { im.id = 'mapImg'; img.removeAttribute('id'); img.replaceWith(im); img = im; }
+    const seq = ++viewSeq;
+    const done = (ok) => { if (seq === viewSeq && stage.hidden) onImage(ok, opts); };
+    im.onload = () => done(true);
+    im.onerror = () => done(false);
+    if (im.complete) done(im.naturalWidth > 0);
     updateNote();
   }
-  function onImage(ok) {
+  function onImage(ok, opts) {
     state.imgError = !ok;
     state.nw = ok ? img.naturalWidth : 1002;
     state.nh = ok ? img.naturalHeight : 668;
@@ -1381,13 +1502,50 @@ function statsOf(flights) {
     stage.hidden = false;
     img.style.visibility = ok ? 'visible' : 'hidden';
     measure();
+    if (opts && opts.from) setView(opts.from.tx, opts.from.ty, opts.from.s, true); // before the overlay: labels size at this s
     renderOverlay();
     updateNote();
-    if (state.pendingFit !== null) {
+    if (opts && opts.from) {
+      const to = opts.to || homeView();
+      if (opts.animate && !reduceMotion.matches) state.transitUntil = performance.now() + TRANSIT_MS + 20;
+      animateTo(to.tx, to.ty, to.s, opts.animate, true);
+    } else if (state.pendingFit !== null) {
       const ids = state.pendingFit;
       state.pendingFit = null;
       fitRoutes(ids, false);
     } else resetView(false);
+  }
+  // ---------- semantic zoom: Azeroth <-> a continent ----------
+  const curView = () => ({ tx: state.tx, ty: state.ty, s: state.s });
+  // the continent under a screen point of the Azeroth view
+  function contAt(px) { return (px - state.tx) / state.s / state.nw < WORLD_SPLIT ? 1414 : 1415; }
+  // a continent's whole-map zoom for the current safe rect (all views share the 2004x1336 frame)
+  function contMinS(c) { const sz = imgSize(c); return Math.min(state.safe.w / sz[0], state.safe.h / sz[1]) || 0.1; }
+  // the Azeroth zoom at which zooming in switches to continent c
+  function inThreshold(c) {
+    const R = CONT_RECT[c];
+    return contMinS(c) * IN_FACTOR * imgSize(c)[0] / ((R.r - R.l) * state.nw);
+  }
+  // Out of a continent into Azeroth: the continent stays exactly where it is, then the view eases to
+  // Azeroth's home view.
+  function zoomOutToWorld() {
+    if (!CONT_RECT[state.cont]) return;
+    const W = imgSize(WORLD_MAP);
+    setContinent(WORLD_MAP, true, { from: contToWorldView(curView(), state.cont, state.nw, W[0], W[1]), to: null, animate: true });
+  }
+  // From Azeroth into continent c: starts matched to what is on screen, then goes to `to` (default: the
+  // continent's home view).
+  function zoomIntoContinent(c, to, animate) {
+    const W = [state.nw, state.nh], nwC = imgSize(c)[0];
+    setContinent(c, true, { from: worldToContView(curView(), c, nwC, W[0], W[1]), to: to, animate: animate });
+  }
+  // A tab: between Azeroth and a continent the switch is the same matched zoom; otherwise a plain switch.
+  function goView(c) {
+    if (c === state.cont) return;
+    if (stage.hidden || state.imgError || !imgOk(baseImg(c))) { setContinent(c); return; }
+    if (isWorld() && CONT_RECT[c]) zoomIntoContinent(c, null, true);
+    else if (c === WORLD_MAP && CONT_RECT[state.cont]) zoomOutToWorld();
+    else setContinent(c);
   }
 
   // ---------- view transform ----------
@@ -1420,6 +1578,8 @@ function statsOf(flights) {
     const fit = Math.min(state.safe.w / state.nw, state.safe.h / state.nh) || 0.1;
     state.minS = fit;
     state.maxS = Math.max(fit * 4, 6);
+    // Azeroth is the overview: zooming in switches to a continent (inThreshold), so its zoom stops just past that
+    if (isWorld()) state.maxS = Math.max(fit, Math.max(inThreshold(1414), inThreshold(1415)) * 1.001);
     // the flyer canvas matches the view in device pixels
     const dpr = window.devicePixelRatio || 1;
     const cw = Math.round(state.vw * dpr), ch = Math.round(state.vh * dpr);
@@ -1451,9 +1611,10 @@ function statsOf(flights) {
     const mx = Math.min(80, state.vw * 0.3), my = Math.min(80, state.vh * 0.3);
     return { tx: Math.min(state.vw - mx, Math.max(mx - w, tx)), ty: Math.min(state.vh - my, Math.max(my - h, ty)) };
   }
-  function setView(tx, ty, s) {
-    s = Math.min(state.maxS, Math.max(state.minS, s));
-    const c = clampView(tx, ty, s);
+  // free: no clamping, for the first frames of a view switch, which can start outside the new view's range
+  function setView(tx, ty, s, free) {
+    if (!free) s = Math.min(state.maxS, Math.max(state.minS, s));
+    const c = free ? { tx: tx, ty: ty } : clampView(tx, ty, s);
     const sChanged = s !== state.s;
     state.tx = c.tx; state.ty = c.ty; state.s = s;
     stage.style.transform = 'translate(' + c.tx + 'px,' + c.ty + 'px) scale(' + s + ')';
@@ -1477,7 +1638,7 @@ function statsOf(flights) {
     clearTimeout(tileTimer);
   }
   function updateTiles() {
-    if (stage.hidden || state.imgError) return;
+    if (stage.hidden || state.imgError || !CONT[state.cont].tiles) return; // Azeroth has no zoom tiles
     const eff = state.s * (window.devicePixelRatio || 1);
     const z = eff <= 1 ? 0 : eff <= 2 ? 1 : 2;
     const want = new Set();
@@ -1534,16 +1695,23 @@ function statsOf(flights) {
       }
     }
   }
-  function animateTo(tx, ty, s, animate) {
+  // free: the way there may pass outside this view's zoom range (a view switch); the end is clamped as usual
+  function animateTo(tx, ty, s, animate, free) {
     cancelAnimationFrame(anim);
     s = Math.min(state.maxS, Math.max(state.minS, s));
     if (!animate || reduceMotion.matches) { setView(tx, ty, s); return; }
-    const from = { tx: state.tx, ty: state.ty, s: state.s }, t0 = performance.now(), dur = 260;
+    const from = { tx: state.tx, ty: state.ty, s: state.s }, t0 = performance.now(), dur = TRANSIT_MS;
     // performance.now() rather than the frame timestamp, which can be earlier than t0 (p < 0 overshoots)
+    // With a real change of scale, move as one zoom about the screen point both transforms share (the scale
+    // changes geometrically, so the motion reads as a single continuous zoom); otherwise slide.
+    const zoomed = Math.abs(Math.log(s / from.s)) > 0.01;
+    const px = zoomed ? (tx * from.s - from.tx * s) / (from.s - s) : 0, py = zoomed ? (ty * from.s - from.ty * s) / (from.s - s) : 0;
     const step = () => {
       const p = Math.min(1, Math.max(0, (performance.now() - t0) / dur)), e = 1 - Math.pow(1 - p, 3);
       const ss = from.s * Math.pow(s / from.s, e);
-      setView(from.tx + (tx - from.tx) * e, from.ty + (ty - from.ty) * e, ss);
+      if (p >= 1) setView(tx, ty, s);
+      else if (zoomed) setView(px + (from.tx - px) * ss / from.s, py + (from.ty - py) * ss / from.s, ss, free);
+      else setView(from.tx + (tx - from.tx) * e, from.ty + (ty - from.ty) * e, ss, free);
       if (p < 1) anim = requestAnimationFrame(step);
     };
     anim = requestAnimationFrame(step);
@@ -1552,8 +1720,34 @@ function statsOf(flights) {
     const hv = homeView();
     animateTo(hv.tx, hv.ty, hv.s, animate);
   }
+  // Semantic zoom: switch views when a zoom leaves this view's range. Out of a continent once it would go
+  // below the whole-continent zoom; into a continent from Azeroth once the continent under the focus reaches
+  // IN_FACTOR x its whole-continent zoom. The gap between the two (and the eased zoom-out to Azeroth's home
+  // view) keeps small wheel steps from bouncing between views. `to` is the unclamped target view, fx the
+  // focus's screen x. Returns true when it switched.
+  function zoomSwitch(to, fx, animate) {
+    if (stage.hidden || state.imgError) return false;
+    if (to.s < state.s && CONT_RECT[state.cont]) {
+      if (to.s >= state.minS * (1 - 1e-9) || !imgOk(baseImg(WORLD_MAP))) return false;
+      zoomOutToWorld();
+      return true;
+    }
+    if (to.s > state.s && isWorld()) {
+      const c = contAt(fx);
+      if (!imgOk(baseImg(c))) return false;
+      const cv = worldToContView(to, c, imgSize(c)[0], state.nw, state.nh);
+      if (cv.s < contMinS(c) * IN_FACTOR * (1 - 1e-9)) return false;
+      zoomIntoContinent(c, cv, animate);
+      return true;
+    }
+    return false;
+  }
+  const inTransit = () => performance.now() < state.transitUntil;
   function zoomAt(px, py, factor, animate) {
-    const s = Math.min(state.maxS, Math.max(state.minS, state.s * factor));
+    if (inTransit()) return;
+    const raw = state.s * factor, rk = raw / state.s;
+    if (zoomSwitch({ tx: px - (px - state.tx) * rk, ty: py - (py - state.ty) * rk, s: raw }, px, animate)) return;
+    const s = Math.min(state.maxS, Math.max(state.minS, raw));
     const k = s / state.s;
     animateTo(px - (px - state.tx) * k, py - (py - state.ty) * k, s, animate);
   }
@@ -1564,9 +1758,10 @@ function statsOf(flights) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
     for (const id of ids) {
       const f = state.flights[id];
-      if (!f || f.pts.length < 2) continue;
+      const fp = f ? vpts(f) : [];
+      if (fp.length < 2) continue;
       n++;
-      for (const p of f.pts) { x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); y0 = Math.min(y0, p[2]); y1 = Math.max(y1, p[2]); }
+      for (const p of fp) { x0 = Math.min(x0, p[1]); x1 = Math.max(x1, p[1]); y0 = Math.min(y0, p[2]); y1 = Math.max(y1, p[2]); }
     }
     if (!n) return;
     const sf = state.safe;
@@ -1589,7 +1784,7 @@ function statsOf(flights) {
     if (state.pinned === id) { unpin(); return; }
     state.pinned = id;
     if (state.hidden.has(groupOf(f))) { state.hidden.delete(groupOf(f)); renderLegend(); }
-    if (CONT[f.continent] && f.continent !== state.cont) {
+    if (CONT[f.continent] && !drawnIn(f)) {
       state.pendingFit = [id];
       renderList();
       setContinent(f.continent);
@@ -1641,6 +1836,7 @@ function statsOf(flights) {
     return Number.isInteger(id) && state.flights[id] ? id : null;
   }
   const townOf = (t) => (t && t.getAttribute && t.getAttribute('data-town')) || null;
+  const contOf = (t) => { const c = Number(t && t.getAttribute && t.getAttribute('data-cont')); return CONT_RECT[c] ? c : null; };
   function setMapHover(id) {
     if (id === mapHover) return;
     mapHover = id;
@@ -1682,10 +1878,29 @@ function statsOf(flights) {
     }
     placeTip(clientX, clientY);
   }
+  function showContTip(c, clientX, clientY) {
+    const key = 'cont:' + c;
+    if (tip.dataset.id !== key) {
+      tip.dataset.id = key;
+      tip.classList.add('town-tip');
+      $('tipSw').hidden = true;
+      $('tipName').textContent = CONT[c].name;
+      $('tipNums').textContent = 'Click to zoom in';
+    }
+    placeTip(clientX, clientY);
+  }
   function hoverAt(e) {
     if (e.pointerType === 'touch') return;
     const town = townOf(e.target);
-    if (town) { setMapHover(null); showTownTip(town, e.clientX, e.clientY); return; }
+    if (town) {
+      // in Azeroth a name shows only with its route: keep that route lit while the pointer is on its name
+      const keep = isWorld() && mapHover !== null && townLabels.some((l) => l.g.contains(e.target) && l.ids.has(mapHover));
+      if (!keep) setMapHover(null);
+      showTownTip(town, e.clientX, e.clientY);
+      return;
+    }
+    const cont = isWorld() ? contOf(e.target) : null;
+    if (cont) { setMapHover(null); showContTip(cont, e.clientX, e.clientY); return; }
     const id = hitId(e.target);
     setMapHover(id);
     if (id !== null) showTip(id, e.clientX, e.clientY); else hideTip();
@@ -1695,11 +1910,11 @@ function statsOf(flights) {
   // A press that moves under 5 px with one pointer is a click: on a town it searches, on a route it pins it,
   // on the map it unpins. The view captures the pointer, so what's under the press is read from pointerdown.
   const ptrs = new Map();
-  let press = null; // {id, town, x, y, moved, multi}
+  let press = null; // {id, town, cont, x, y, moved, multi}
   view.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    cancelAnimationFrame(anim);
-    if (!ptrs.size) press = { id: hitId(e.target), town: townOf(e.target), x: e.clientX, y: e.clientY, moved: false, multi: false };
+    if (!inTransit()) cancelAnimationFrame(anim); // a view switch finishes: its frames may be outside the range
+    if (!ptrs.size) press = { id: hitId(e.target), town: townOf(e.target), cont: contOf(e.target), x: e.clientX, y: e.clientY, moved: false, multi: false };
     else if (press) press.multi = true;
     try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1710,6 +1925,7 @@ function statsOf(flights) {
     const prev = ptrs.get(e.pointerId);
     if (!prev) { hoverAt(e); return; }
     if (press && !press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 5) { press.moved = true; setMapHover(null); }
+    if (inTransit()) { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; } // a view switch is easing
     if (ptrs.size === 1) {
       setView(state.tx + e.clientX - prev.x, state.ty + e.clientY - prev.y, state.s);
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1719,10 +1935,12 @@ function statsOf(flights) {
       const d1 = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
       const m0 = viewPoint((prev.x + other.x) / 2, (prev.y + other.y) / 2);
       const m1 = viewPoint((e.clientX + other.x) / 2, (e.clientY + other.y) / 2);
-      const s = Math.min(state.maxS, Math.max(state.minS, state.s * d1 / d0));
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const raw = state.s * d1 / d0, rk = d1 / d0;
+      if (zoomSwitch({ tx: m1.x - (m0.x - state.tx) * rk, ty: m1.y - (m0.y - state.ty) * rk, s: raw }, m0.x, false)) return;
+      const s = Math.min(state.maxS, Math.max(state.minS, raw));
       const k = s / state.s;
       setView(m1.x - (m0.x - state.tx) * k, m1.y - (m0.y - state.ty) * k, s);
-      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
   });
   const endPtr = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) view.classList.remove('grabbing'); };
@@ -1734,6 +1952,7 @@ function statsOf(flights) {
     if (!p || !single || p.moved || p.multi) return;
     if (p.town) townClick(p.town); // a town wins over a route under the same press
     else if (p.id !== null) { selectFlight(p.id); scrollRowIntoList(p.id); }
+    else if (p.cont && isWorld()) zoomIntoContinent(p.cont, null, true); // a continent's name in Azeroth
     else if (state.pinned !== null) unpin();
   });
   view.addEventListener('pointercancel', (e) => { endPtr(e); press = null; });
@@ -1760,8 +1979,9 @@ function statsOf(flights) {
   $('zoomIn').addEventListener('click', () => zoomCenter(1.6));
   $('zoomOut').addEventListener('click', () => zoomCenter(1 / 1.6));
   $('zoomReset').addEventListener('click', () => resetView(true));
-  $('contKalimdor').addEventListener('click', () => setContinent(1414));
-  $('contEK').addEventListener('click', () => setContinent(1415));
+  $('contAzeroth').addEventListener('click', () => goView(WORLD_MAP));
+  $('contKalimdor').addEventListener('click', () => goView(1414));
+  $('contEK').addEventListener('click', () => goView(1415));
   if (window.ResizeObserver) {
     // the window, the top bar (it wraps) and the drawer all change the safe rect
     const ro = new ResizeObserver(() => {
@@ -1805,6 +2025,7 @@ function statsOf(flights) {
   async function start() {
     try { localStorage.removeItem('flightmap.loaded.v1'); } catch (e) { /* storage blocked: ignore */ }
     state.imgError = false;
+    for (const c in CONT) baseImg(Number(c)); // all three views load now, so a switch later is instant
     setDrawer(!narrow.matches, false); // drawer open on wide screens, sheet folded on small ones
     let list = [];
     try {
